@@ -1,0 +1,34 @@
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.*.example
+
+# Local dependencies and generated builds
+**/node_modules/
+**/vendor/
+source/frontend/dist/
+source/backend/bootstrap/cache/*.php
+source/backend/public/build/
+source/backend/storage/
+source/backend/public/storage
+
+# Local databases, exports, and archives
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.sql.gz
+*.zip
+backups/*
+docs/*.docx
+docs/*.pdf
+
+# Local editor and operating-system files
+.DS_Store
+Thumbs.db
+desktop.ini
