@@ -157,7 +157,7 @@ export default function StudentDashboard() {
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <Link to={firstClass ? `/courses/${firstClass.id}` : '/courses'}>
-                <Button className="border-white bg-white text-slate-950 hover:border-slate-100 hover:bg-slate-100">
+                <Button variant="secondary" className="border-white text-slate-950 hover:border-slate-100 hover:bg-slate-100">
                   <BookOpen size={16} />{firstClass ? 'Lanjutkan belajar' : 'Lihat kelas'}
                 </Button>
               </Link>
