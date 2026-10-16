@@ -5,6 +5,7 @@ use App\Models\Assignment;
 use App\Models\AssignmentSubmission;
 use App\Models\ClassEnrollment;
 use App\Models\SubmissionFile;
+use App\Services\AppleEduNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -42,7 +43,7 @@ class AssignmentController extends Controller
         $item=$this->accessible($request)->with(['classroom.teachingAssignment.subject:id,code,name','classroom.teachingAssignment.classGroup:id,name,grade_level','classroom.teachingAssignment.teacher:id,name','attachments','rubricCriteria'])->findOrFail($id);
         return response()->json(['data'=>$this->hydrateForStudent($item,$request->user()->id)]);
     }
-    public function save(Request $request,int $id): JsonResponse
+    public function save(Request $request,int $id,AppleEduNotificationService $notifications): JsonResponse
     {
         $assignment=$this->accessible($request)->findOrFail($id);
         if($assignment->opens_at && now()->lessThan($assignment->opens_at)) return response()->json(['message'=>'Tugas belum dibuka.'],422);
@@ -62,7 +63,7 @@ class AssignmentController extends Controller
             if(!$assignment->allow_resubmit) return response()->json(['message'=>'Guru tidak mengizinkan resubmit untuk tugas ini.'],422);
             if($pastDue) return response()->json(['message'=>'Resubmit hanya dapat dilakukan sebelum deadline.'],422);
         }
-        DB::transaction(function()use($request,$assignment,$submission,$data,$pastDue,$existingStatus){
+        DB::transaction(function()use($request,$assignment,$submission,$data,$pastDue,$existingStatus,$notifications){
             $submission->fill(['text_answer'=>$assignment->allow_text?($data['text_answer']??null):null,'link_url'=>$assignment->allow_link?($data['link_url']??null):null]);
             if(!$submission->exists){$submission->status='draft';$submission->attempt_no=1;}
             $submission->save();
@@ -73,6 +74,18 @@ class AssignmentController extends Controller
                 if(in_array($existingStatus,['submitted','late'],true)) $submission->attempt_no=((int)$submission->attempt_no)+1;
                 $submission->status=$pastDue?'late':'submitted';$submission->is_late=$pastDue;$submission->submitted_at=now();$submission->score=null;$submission->feedback=null;$submission->graded_by=null;$submission->graded_at=null;$submission->returned_at=null;$submission->save();
             }else{$submission->status='draft';$submission->save();}
+            if($data['action']==='submit'){
+                $assignment->loadMissing('classroom.teachingAssignment');
+                $teacherId=$assignment->classroom?->teachingAssignment?->teacher_id??$assignment->created_by;
+                $notifications->notifyUsers(
+                    [$teacherId],
+                    'assignment',
+                    'Tugas dikumpulkan: '.$assignment->title,
+                    $request->user()->name.' telah mengumpulkan tugas.',
+                    '/teacher/submissions/'.$submission->id,
+                    ['assignment_id'=>$assignment->id,'submission_id'=>$submission->id],
+                );
+            }
         });
         return response()->json(['data'=>$submission->fresh()->load(['files','rubricScores.criterion'])]);
     }

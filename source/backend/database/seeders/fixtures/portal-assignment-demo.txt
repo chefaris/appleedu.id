@@ -1,0 +1,11 @@
+APPLEEDU - LAMPIRAN TUGAS DUMMY
+
+File ini hanya untuk pengujian portal staging.
+
+Instruksi latihan:
+1. Unduh lampiran dari detail tugas.
+2. Buat file jawaban uji singkat.
+3. Unggah jawaban ke tugas dummy.
+4. Periksa file lampiran dari portal guru dan admin.
+
+Jangan mengirimkan data pribadi pada latihan ini.

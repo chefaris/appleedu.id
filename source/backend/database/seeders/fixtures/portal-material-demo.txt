@@ -1,0 +1,10 @@
+APPLEEDU - FILE MATERI DUMMY
+
+File ini hanya untuk pengujian portal staging Pratama Kreatif Mandiri.
+
+Tujuan uji:
+- Buka dan unduh materi sebagai murid.
+- Tampilkan materi pada portal guru dan admin.
+- Pastikan akses file tetap dibatasi ke pengguna tenant yang berhak.
+
+Jangan gunakan file ini sebagai materi pembelajaran resmi.

@@ -1,7 +1,7 @@
 FROM composer:2 AS vendor
 
 WORKDIR /app
-COPY source/backend/composer.json ./composer.json
+COPY source/backend/composer.json source/backend/composer.lock ./
 RUN composer install \
     --no-dev \
     --prefer-dist \

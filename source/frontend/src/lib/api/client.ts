@@ -1,5 +1,15 @@
 const API_ORIGIN = String(import.meta.env.VITE_API_ORIGIN ?? '').replace(/\/$/, '')
-const API_BASE_URL = `${API_ORIGIN}/api/v1`
+const RESOLVED_API_ORIGIN = (() => {
+  if (!API_ORIGIN) return ''
+
+  const apiUrl = new URL(API_ORIGIN, window.location.origin)
+  if (apiUrl.hostname === 'localhost' && window.location.hostname.endsWith('.localhost')) {
+    apiUrl.hostname = window.location.hostname
+  }
+
+  return apiUrl.origin
+})()
+const API_BASE_URL = `${RESOLVED_API_ORIGIN}/api/v1`
 
 type RequestOptions = RequestInit
 
@@ -34,7 +44,7 @@ export async function ensureCsrfCookie() {
 
   csrfPromise = (async () => {
     try {
-      const response = await fetch(`${API_ORIGIN}/sanctum/csrf-cookie`, {
+      const response = await fetch(`${RESOLVED_API_ORIGIN}/sanctum/csrf-cookie`, {
         method: 'GET',
         credentials: 'include',
         headers: { Accept: 'application/json' },

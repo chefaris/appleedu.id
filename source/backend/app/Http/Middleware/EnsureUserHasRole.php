@@ -12,7 +12,22 @@ class EnsureUserHasRole
     {
         $user = $request->user();
 
-        if (! $user || ! in_array($user->role, $roles, true)) {
+        if (! $user) {
+            abort(401, 'Unauthenticated.');
+        }
+
+        $currentRole = strtolower(trim((string) $user->role));
+        $normalizedRoles = array_map(fn (string $role) => strtolower(trim($role)), $roles);
+
+        $allowed = in_array($currentRole, $normalizedRoles, true)
+            || in_array(match ($currentRole) {
+                'super_admin', 'superadmin', 'super-admin' => 'admin',
+                'guru' => 'teacher',
+                'siswa' => 'student',
+                default => $currentRole,
+            }, $normalizedRoles, true);
+
+        if (! $allowed) {
             abort(403, 'Anda tidak memiliki akses ke area ini.');
         }
 

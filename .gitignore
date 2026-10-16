@@ -24,6 +24,10 @@ source/backend/public/storage
 *.dump
 *.sql.gz
 *.zip
+source/backend/test_full.txt
+source/backend/testlog.txt
+source/backend/count())
+source/backend/toArray())
 backups/*
 docs/*.docx
 docs/*.pdf

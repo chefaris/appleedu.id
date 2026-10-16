@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
+use App\Models\LandlordUser;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -12,7 +13,33 @@ class CurrentUserController extends Controller
 {
     public function __invoke(Request $request): JsonResponse
     {
-        $user = $request->user()->loadMissing('school');
+        $user = $request->user();
+        $isCentralDomain = in_array(
+            strtolower($request->getHost()),
+            config('tenancy.central_domains', []),
+            true
+        );
+
+        if ($user instanceof LandlordUser) {
+            abort_unless($isCentralDomain || app()->environment(['local', 'testing']), 403);
+
+            return response()->json([
+                'user' => [
+                    'id' => (string) $user->id,
+                    'name' => $user->name,
+                    'username' => $user->email,
+                    'email' => $user->email,
+                    'role' => 'superadmin',
+                    'initials' => $user->initials,
+                    'school' => 'appleEdu SaaS',
+                    'subtitle' => 'Superadmin SaaS',
+                ],
+            ]);
+        }
+
+        abort_if($isCentralDomain && ! app()->environment(['local', 'testing']), 403);
+        abort_unless(tenancy()->initialized || app()->environment(['local', 'testing']), 404);
+        $user->loadMissing('school');
 
         return response()->json([
             'user' => new UserResource($user),

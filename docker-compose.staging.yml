@@ -1,0 +1,91 @@
+name: appleedu-staging
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    env_file:
+      - .env.staging
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:?Set DB_DATABASE in .env.staging}
+      POSTGRES_USER: ${DB_USERNAME:?Set DB_USERNAME in .env.staging}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env.staging}
+    volumes:
+      - appleedu_staging_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${DB_DATABASE}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    networks:
+      - appleedu_staging_internal
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    env_file:
+      - .env.staging
+    command: ["sh", "-lc", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    volumes:
+      - appleedu_staging_redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks:
+      - appleedu_staging_internal
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile.production
+    restart: unless-stopped
+    env_file:
+      - .env.staging
+    volumes:
+      - appleedu_staging_storage:/var/www/html/storage/app
+      - appleedu_staging_logs:/var/www/html/storage/logs
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1/api/v1/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    networks:
+      - appleedu_staging_internal
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend/Dockerfile.production
+      args:
+        VITE_API_ORIGIN: ""
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${APP_PORT:-8086}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - appleedu_staging_internal
+
+networks:
+  appleedu_staging_internal:
+    name: appleedu_staging_internal
+    driver: bridge
+
+volumes:
+  appleedu_staging_pgdata:
+    name: appleedu_staging_pgdata
+  appleedu_staging_redis:
+    name: appleedu_staging_redis
+  appleedu_staging_storage:
+    name: appleedu_staging_storage
+  appleedu_staging_logs:
+    name: appleedu_staging_logs

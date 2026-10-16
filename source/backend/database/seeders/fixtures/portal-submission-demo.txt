@@ -1,0 +1,8 @@
+APPLEEDU - CONTOH FILE JAWABAN MURID
+
+Jawaban ini adalah data dummy yang dibuat untuk menguji:
+- Daftar jawaban masuk pada portal guru.
+- Unduh file jawaban oleh guru dan admin.
+- Tampilan berkas jawaban pada portal murid.
+
+Bukan pekerjaan atau data murid sebenarnya.

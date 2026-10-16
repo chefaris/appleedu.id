@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ApiError } from '@/lib/api/client'
+import { normalizeUserRole } from './config'
 import { authApi } from './api'
 import type { AuthUser, LoginPayload } from './types'
 
@@ -25,21 +26,7 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 function normalizeUser(user: Omit<AuthUser, 'role'> & { role: string }): AuthUser {
-  const role = (() => {
-    switch (user.role) {
-      case 'admin':
-      case 'super_admin':
-        return 'admin'
-      case 'teacher':
-      case 'guru':
-        return 'teacher'
-      case 'student':
-      case 'siswa':
-        return 'student'
-      default:
-        return null
-    }
-  })()
+  const role = normalizeUserRole(user.role)
 
   if (!role) throw new Error(`Peran akun tidak didukung: ${user.role}`)
   return { ...user, role }

@@ -20,6 +20,10 @@ class PublicSchoolSummaryController extends Controller
 {
     public function __invoke(): JsonResponse
     {
+        if (! tenancy()->initialized && ! app()->environment(['local', 'testing'])) {
+            return response()->json(['message' => 'School statistics are only available on a tenant domain.'], 404);
+        }
+
         $school = School::query()->where('is_active', true)->orderBy('id')->first();
         if (!$school) {
             return response()->json(['message' => 'Statistik sekolah belum tersedia.'], 503);

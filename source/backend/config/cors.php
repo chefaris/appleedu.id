@@ -10,7 +10,9 @@ return [
         explode(',', env('CORS_ALLOWED_ORIGINS', 'http://localhost:5173')),
     ))),
 
-    'allowed_origins_patterns' => [],
+    'allowed_origins_patterns' => in_array(env('APP_ENV', 'production'), ['local', 'testing'], true)
+        ? ['#^https?://([a-z0-9-]+\\.)?localhost(:\\d+)?$#i']
+        : [],
 
     'allowed_headers' => ['*'],
 

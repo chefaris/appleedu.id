@@ -6,13 +6,18 @@ use App\Models\AttendanceRecord;
 use App\Models\AttendanceSession;
 use App\Models\ClassEnrollment;
 use App\Services\AttendanceService;
+use App\Services\AppleEduNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class AttendanceController extends Controller
 {
-    public function __construct(private AttendanceService $attendance) {}
+    public function __construct(
+        private AttendanceService $attendance,
+        private AppleEduNotificationService $notifications,
+    ) {}
 
     private function classGroupIds(Request $request)
     {
@@ -57,9 +62,25 @@ class AttendanceController extends Controller
         $status=$session->late_after && $now->gt($session->late_after)?'late':'present';
         $methods=[]; if($session->require_dynamic_qr)$methods[]='qr'; if($session->require_selfie)$methods[]='selfie'; if(!$methods)$methods[]='web';
 
-        $record=AttendanceRecord::updateOrCreate(['attendance_session_id'=>$session->id,'student_id'=>$request->user()->id],[
-            'status'=>$status,'method'=>implode('+',$methods),'checked_in_at'=>$now,'latitude'=>$data['latitude']??null,'longitude'=>$data['longitude']??null,'distance_meters'=>null,'gps_accuracy'=>$data['accuracy']??$data['gps_accuracy']??null,'selfie_path'=>$selfiePath,'verified_by'=>null,'note'=>null,'meta'=>['ip'=>$request->ip(),'user_agent'=>mb_strimwidth((string)$request->userAgent(),0,500,'')],
-        ]);
+        $session->loadMissing('classroom.teachingAssignment.classGroup');
+        $record=DB::transaction(function() use($session,$request,$status,$methods,$now,$data,$selfiePath) {
+            $record=AttendanceRecord::updateOrCreate(['attendance_session_id'=>$session->id,'student_id'=>$request->user()->id],[
+                'status'=>$status,'method'=>implode('+',$methods),'checked_in_at'=>$now,'latitude'=>$data['latitude']??null,'longitude'=>$data['longitude']??null,'distance_meters'=>null,'gps_accuracy'=>$data['accuracy']??$data['gps_accuracy']??null,'selfie_path'=>$selfiePath,'verified_by'=>null,'note'=>null,'meta'=>['ip'=>$request->ip(),'user_agent'=>mb_strimwidth((string)$request->userAgent(),0,500,'')],
+            ]);
+            $classGroup=$session->classroom?->teachingAssignment?->classGroup;
+            if($classGroup) {
+                $studentName=$request->user()->name;
+                $this->notifications->notifyClassGroupTeachers(
+                    $classGroup,
+                    'attendance',
+                    'Check-in siswa: '.$studentName,
+                    $studentName.' telah melakukan check-in untuk '.$session->title.'.',
+                    '/attendance',
+                    ['attendance_session_id'=>$session->id,'student_id'=>$request->user()->id,'attendance_record_id'=>$record->id],
+                );
+            }
+            return $record;
+        });
         return response()->json(['data'=>$record]);
     }
 }

@@ -27,17 +27,35 @@ use App\Http\Controllers\Api\V1\Student\CommunicationController as StudentCommun
 use App\Http\Controllers\Api\V1\Teacher\AttendanceController as TeacherAttendanceController;
 use App\Http\Controllers\Api\V1\Student\AttendanceController as StudentAttendanceController;
 use App\Http\Controllers\Api\V1\Admin\AttendanceAnalyticsController;
+use App\Http\Controllers\Api\V1\SuperAdmin\TenantManagementController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
     Route::get('/health', fn () => response()->json(['status'=>'ok','service'=>'appleEdu API','version'=>'1.0.0','phase'=>10]));
+    Route::get('/tenant-info', [\App\Http\Controllers\Api\V1\TenantInfoController::class, 'index'])
+        ->middleware(['tenant.or.central', 'throttle:30,1']);
     Route::get('/public/school-summary', \App\Http\Controllers\Api\V1\PublicSchoolSummaryController::class)
-        ->middleware('throttle:30,1');
+        ->middleware(['tenant.or.central', 'throttle:30,1']);
     Route::post('/password-reset-requests', [\App\Http\Controllers\Api\V1\PasswordResetRequestController::class, 'store'])
-        ->middleware('throttle:5,1');
+        ->middleware(['tenant.required', 'throttle:5,1']);
 
-    Route::middleware('auth:sanctum')->group(function () {
-        Route::get('/auth/me', CurrentUserController::class);
+    Route::get('/auth/me', CurrentUserController::class)
+        ->middleware(['tenant.or.central', 'auth:sanctum,landlord']);
+
+    Route::prefix('superadmin')->middleware(['auth:landlord', 'role:superadmin'])->group(function () {
+        Route::get('/overview', [TenantManagementController::class, 'overview']);
+        Route::get('/plans', [TenantManagementController::class, 'plans']);
+        Route::post('/plans', [TenantManagementController::class, 'storePlan']);
+        Route::patch('/plans/{plan}', [TenantManagementController::class, 'updatePlan']);
+        Route::get('/tenants', [TenantManagementController::class, 'index']);
+        Route::post('/tenants', [TenantManagementController::class, 'store']);
+        Route::post('/tenants/{tenant}/retry', [TenantManagementController::class, 'retry']);
+        Route::post('/tenants/{tenant}/admin-password', [TenantManagementController::class, 'resetAdminPassword']);
+        Route::patch('/tenants/{tenant}', [TenantManagementController::class, 'update']);
+        Route::delete('/tenants/{tenant}', [TenantManagementController::class, 'destroy']);
+    });
+
+    Route::middleware(['tenant.required', 'auth:sanctum', 'enforce_subscription_quota'])->group(function () {
         Route::put('/auth/me', [CurrentUserController::class, 'update']);
         Route::get('/material-files/{id}', MaterialFileController::class);
         Route::get('/assignment-files/{kind}/{id}', AssignmentFileController::class)->where('kind','attachment|submission');
@@ -169,7 +187,8 @@ Route::prefix('v1')->group(function () {
 
             Route::get('/quizzes', [StudentQuizController::class, 'index']);
             Route::get('/quizzes/{id}', [StudentQuizController::class, 'show']);
-            Route::post('/quizzes/{id}/start', [StudentQuizController::class, 'start']);
+            Route::post('/quizzes/{id}/start', [StudentQuizController::class, 'start'])
+                ->middleware('enforce_subscription_quota:cbt');
             Route::get('/quiz-attempts/{attemptId}', [StudentQuizController::class, 'attempt']);
             Route::post('/quiz-attempts/{attemptId}/answer', [StudentQuizController::class, 'saveAnswer']);
             Route::post('/quiz-attempts/{attemptId}/submit', [StudentQuizController::class, 'submit']);

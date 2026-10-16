@@ -1,29 +1,34 @@
 # appleEdu V1.0 Stable — Validation Report
 
-Tanggal validasi: 3 Oktober 2026
+Tanggal validasi: 15 Oktober 2026
 
-## Hasil Validasi Perubahan
+## Hasil Validasi
 
-- Frontend production build: **PASS** — `npm run build` (TypeScript dan Vite/PWA).
-- Authentication feature tests: **PASS** — 6 tests, mencakup login username/email tanpa pemilih role dan alias `super_admin`.
-- Demo seeder feature test: **PASS** — 23 assertions untuk akun, akademik, materi, kuis, nilai, pengumuman, dan presensi.
-- Migration dan seeder end-to-end: **PASS** — `migrate:fresh --seed` pada SQLite in-memory.
-- Composer manifest/lock: **PASS** — `composer validate --no-check-publish`.
-- PHPUnit default menggunakan SQLite in-memory agar tes tidak menyentuh database lokal.
+- Backend feature suite: **PASS** — 37 tests, 285 assertions, SQLite in-memory.
+- Frontend production build: **PASS** — TypeScript, Vite, dan PWA service worker.
+- Production Docker images: **PASS** — backend dan frontend berhasil dibangun; backend image tidak berisi direktori `tests`.
+- Compose production configuration: **PASS** — `docker compose --env-file .env.production.example -f docker-compose.production.yml config --quiet`.
+- Shared-host port check: **PASS** — installer membaca `APP_PORT` dari environment atau `.env.production`, memeriksa listener dan upstream Nginx lain; Compose mengonfirmasi override `8081` hanya bind ke `127.0.0.1`.
+- Deployment shell syntax: **PASS** — installer, operasi backup/restore/update, dan disaster-recovery test script diperiksa dengan Bash 5.2.
+- Composer validation: **PASS** — lockfile sinkron dengan manifest. Composer memberi warning bahwa versi `stancl/tenancy` dipatok persis; ini tidak mengubah lockfile dan dipertahankan untuk reproducibility.
+- Composer security audit: **PASS** — tidak ada advisories.
+- Production npm dependency audit: **PASS** — tidak ada vulnerabilities.
+- `git diff --check`: **PASS** — tidak ada whitespace errors.
 
-## Production Configuration
+## Pemeriksaan Konfigurasi
 
-- `APP_ENV=production`, `APP_DEBUG=false`.
-- Session dan cache menggunakan Redis.
-- Redis menggunakan password dan tidak dipublish ke host.
-- PostgreSQL tidak dipublish ke internet.
-- Frontend container hanya bind ke `127.0.0.1` dan dipublikasikan melalui Nginx host.
-- HTTPS automation melalui Certbot.
-- PHP OPcache aktif.
-- Password awal siswa/guru wajib diisi minimal 10 karakter pada source final.
-- Demo seeder tidak dijalankan secara default pada server production.
-- Backup memiliki checksum SHA-256 dan restore meminta konfirmasi eksplisit.
+- Environment production menggunakan `APP_DEBUG=false`; installer menghasilkan APP_KEY dan password database/Redis acak serta membatasi `.env.production` ke permission `600`.
+- PostgreSQL dan Redis tidak dipublish ke host; frontend hanya bind ke `127.0.0.1`.
+- Sesi tenant tetap host-only; Sanctum wildcard subdomain dicocokkan oleh wildcard matcher framework.
+- Seeder production tidak membuat akun superadmin default. Akun pertama dibuat lewat prompt dan membutuhkan password minimal 14 karakter.
+- Image production tidak membawa `.env`, cache PHP, log runtime, atau source test.
+- Installer mempertahankan default Nginx site yang sudah ada; Compose project di template konsisten memakai nama `edunova`.
 
-## Batas Validasi
+## Belum Terverifikasi / Blocker Rilis
 
-Docker image production dan migrasi pada MySQL lokal tidak dijalankan. Jalankan deployment check pada environment yang sesuai sebelum rilis.
+- Belum ada deployment staging yang berjalan. Pada VPS saat audit, `demo.appleedu.id` menampilkan UI tetapi `/api/v1/health` mengembalikan HTTP 502; `/opt/appleedu-staging` dan `.env.staging` tidak ada, serta port 8086 tidak listening.
+- VPS target adalah host bersama yang menjalankan Coolify dan beberapa vhost. Jangan jalankan installer production di sana sebelum project/volume/port/Nginx ownership ditinjau; Compose production repo memakai project `edunova`, fixed volume names, dan host port 8080.
+- Smoke test login publik, provisioning dua tenant, TLS renewal, backup, dan restore belum dijalankan pada staging.
+- `SHA256SUMS` diregenerasi dan diverifikasi terhadap file release yang ada setelah audit.
+
+Status: **repo telah lulus validasi lokal utama, tetapi belum production-ready untuk go-live sampai staging sehat dan backup/restore serta domain/TLS diverifikasi pada VPS.**

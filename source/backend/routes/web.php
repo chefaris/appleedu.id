@@ -5,8 +5,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('api/v1/auth')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])
-        ->middleware('throttle:10,1');
+        ->middleware(['tenant.or.central', 'throttle:10,1']);
 
     Route::post('/logout', [AuthController::class, 'logout'])
-        ->middleware('auth:sanctum');
+        ->middleware(['tenant.or.central', 'auth:sanctum,landlord']);
 });

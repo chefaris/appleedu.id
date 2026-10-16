@@ -1,6 +1,11 @@
 <?php
 
+use App\Http\Middleware\EnforceSubscriptionQuota;
 use App\Http\Middleware\EnsureUserHasRole;
+use App\Http\Middleware\EnforcePortalHostBoundary;
+use App\Http\Middleware\InitializeTenantByHost;
+use App\Http\Middleware\RequireTenantContext;
+use App\Http\Middleware\TrackTenantUsage;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -14,12 +19,27 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(at: '*');
+        $middleware->prepend(InitializeTenantByHost::class);
+        $middleware->append(EnforcePortalHostBoundary::class);
 
         $middleware->statefulApi();
 
         $middleware->alias([
             'role' => EnsureUserHasRole::class,
+            'track_tenant_usage' => TrackTenantUsage::class,
+            'enforce_subscription_quota' => EnforceSubscriptionQuota::class,
+            'tenant.or.central' => InitializeTenantByHost::class,
+            'tenant.required' => RequireTenantContext::class,
         ]);
+
+        $middleware->prependToPriorityList(
+            \Illuminate\Auth\Middleware\Authenticate::class,
+            RequireTenantContext::class,
+        );
+        $middleware->prependToPriorityList(
+            \Illuminate\Auth\Middleware\Authenticate::class,
+            InitializeTenantByHost::class,
+        );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

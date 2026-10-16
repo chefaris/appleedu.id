@@ -18,8 +18,8 @@ class DigitalClassroomTest extends TestCase
         $this->seed(Phase04AcademicSeeder::class);
         $this->seed(Phase05DigitalClassroomSeeder::class);
 
-        $teacher = User::where('username', 'susanto')->firstOrFail();
-        $student = User::where('username', 'andi.saputra')->firstOrFail();
+        $teacher = User::where('username', 'guru1')->firstOrFail();
+        $student = User::where('username', 'siswa')->firstOrFail();
 
         $this->actingAs($teacher)->getJson('/api/v1/teacher/classrooms')->assertOk();
         $this->actingAs($student)->getJson('/api/v1/student/classrooms')->assertOk();
