@@ -5,6 +5,8 @@ export type AuthUser = {
   name: string
   username: string
   email: string
+  phone?: string | null
+  whatsapp_url?: string | null
   role: UserRole
   initials: string
   school: string

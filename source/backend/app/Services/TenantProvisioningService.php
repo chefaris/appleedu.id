@@ -135,6 +135,7 @@ class TenantProvisioningService
                         'school_id' => $schoolId,
                         'name' => $attributes['admin_name'],
                         'username' => mb_strtolower($attributes['admin_username']),
+                        'phone' => $attributes['admin_phone'] ?? null,
                         'password' => $initialPassword,
                         'role' => 'admin',
                         'status' => 'active',

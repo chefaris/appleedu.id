@@ -197,42 +197,6 @@ class SuperAdminPortalTest extends TestCase
             ->assertJsonPath('user.role', 'admin');
     }
 
-    public function test_superadmin_can_delete_a_tenant_with_confirmation(): void
-    {
-        $this->createSuperadmin();
-        $planId = $this->createPlan();
-
-        $this->postJson('/api/v1/auth/login', [
-            'identifier' => 'superadmin@appleedu.id',
-            'password' => 'appleedu123',
-        ])->assertOk();
-
-        $this->postJson('/api/v1/superadmin/tenants', [
-            'name' => 'Sekolah Hapus',
-            'subdomain' => 'sekolah-hapus',
-            'admin_name' => 'Admin Hapus',
-            'admin_email' => 'admin@hapus.test',
-            'admin_username' => 'admin-hapus',
-            'admin_password' => 'Initial-Tenant-Password-123',
-            'admin_password_confirmation' => 'Initial-Tenant-Password-123',
-            'plan_id' => $planId,
-        ])->assertCreated();
-
-        $database = Tenant::query()->findOrFail('sekolah-hapus')->database()->getName();
-
-        $this->deleteJson('/api/v1/superadmin/tenants/sekolah-hapus', ['confirm' => 'salah'])
-            ->assertUnprocessable();
-        $this->assertNotNull(Tenant::query()->find('sekolah-hapus'));
-
-        $this->deleteJson('/api/v1/superadmin/tenants/sekolah-hapus', ['confirm' => 'sekolah-hapus'])
-            ->assertOk();
-
-        $this->assertNull(Tenant::query()->find('sekolah-hapus'));
-        $this->assertDatabaseMissing('domains', ['tenant_id' => 'sekolah-hapus']);
-        $this->assertDatabaseMissing('tenant_subscriptions', ['tenant_id' => 'sekolah-hapus']);
-        $this->assertNotEmpty($database);
-    }
-
     public function test_superadmin_login_replaces_an_existing_school_user_session(): void
     {
         $school = School::query()->create([

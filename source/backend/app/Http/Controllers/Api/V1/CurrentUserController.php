@@ -52,12 +52,21 @@ class CurrentUserController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'phone' => ['nullable', 'string', 'max:35'],
             'current_password' => ['required_with:password', 'current_password'],
             'password' => ['nullable', 'string', 'min:10', 'confirmed'],
         ]);
 
         $user->name = $validated['name'];
         $user->email = $validated['email'];
+        if (array_key_exists('phone', $validated)) {
+            $user->phone = $validated['phone'];
+            if ($user->role === 'teacher') {
+                $user->teacherProfile()->updateOrCreate(['user_id' => $user->id], ['phone' => $validated['phone']]);
+            } elseif ($user->role === 'student') {
+                $user->studentProfile()->updateOrCreate(['user_id' => $user->id], ['phone' => $validated['phone']]);
+            }
+        }
         if (!empty($validated['password'])) {
             $user->password = $validated['password'];
         }

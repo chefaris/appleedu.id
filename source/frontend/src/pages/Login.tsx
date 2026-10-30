@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AlertCircle, ArrowRight, CheckCircle2, Eye, EyeOff, LockKeyhole, Mail, Sparkles } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { motion } from 'motion/react'
@@ -104,7 +104,23 @@ export default function Login({ portal }: { portal: 'tenant' | 'superadmin' }) {
           <div className="mt-4 text-right">
             {!isSuperAdminPortal && <Link to="/forgot-password" className="text-xs font-semibold text-blue-700 hover:text-blue-800">Lupa password?</Link>}
           </div>
-          <Card className="mt-6 bg-slate-50 p-4 shadow-none"><p className="text-xs leading-5 text-slate-500">{isSuperAdminPortal ? 'Portal ini hanya menerima akun superadmin appleEdu.' : 'Setelah masuk, Anda akan diarahkan otomatis ke dashboard sesuai peran akun sekolah.'}</p></Card>
+          <Card className="mt-6 bg-slate-50 p-4 shadow-none">
+            <p className="text-xs leading-5 text-slate-500">{isSuperAdminPortal ? 'Portal ini hanya menerima akun superadmin appleEdu.' : 'Setelah masuk, Anda akan diarahkan otomatis ke dashboard sesuai peran akun sekolah.'}</p>
+            {window.location.hostname.endsWith('localhost') && (
+              <div className="mt-3 border-t border-slate-200/80 pt-2.5">
+                <p className="text-[11px] text-slate-400">Mode Lokal (Dev):</p>
+                {isSuperAdminPortal ? (
+                  <a href={`http://pratama.localhost:${window.location.port || '5173'}`} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline">
+                    Buka Portal Sekolah Pratama (Admin, Guru, Siswa) &rarr;
+                  </a>
+                ) : (
+                  <a href={`http://localhost:${window.location.port || '5173'}`} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline">
+                    Buka Portal Superadmin (Pusat SaaS) &rarr;
+                  </a>
+                )}
+              </div>
+            )}
+          </Card>
         </motion.div>
       </section>
     </div>

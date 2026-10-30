@@ -35,7 +35,7 @@ export const gradeApi={
   unpublish:(classroomId:number)=>json<Gradebook>(`/teacher/gradebooks/${classroomId}/unpublish`,'POST',{}),
  },
  student:{
-  list:()=>apiRequest<Data<StudentGradeSummary[]>>('/student/grades'),
+  list:(academicYearId?:number)=>apiRequest<{data:StudentGradeSummary[];meta?:{academic_years:Array<{id:number;name:string;is_active:boolean}>;active_academic_year_id?:number}}>(academicYearId?`/student/grades?academic_year_id=${academicYearId}`:'/student/grades'),
   get:(classroomId:number)=>apiRequest<Data<StudentGradeDetail>>(`/student/grades/${classroomId}`),
  },
  admin:{

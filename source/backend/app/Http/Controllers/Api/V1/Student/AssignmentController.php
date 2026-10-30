@@ -14,7 +14,11 @@ class AssignmentController extends Controller
 {
     private function classGroupIds(Request $request)
     {
-        return ClassEnrollment::where('student_id',$request->user()->id)->where('status','active')->pluck('class_group_id');
+        $query = ClassEnrollment::where('student_id',$request->user()->id)->where('status','active');
+        if (! $request->boolean('all_years')) {
+            $query->whereHas('classGroup.academicYear', fn ($q) => $q->where('is_active', true));
+        }
+        return $query->pluck('class_group_id');
     }
     private function accessible(Request $request)
     {

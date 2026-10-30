@@ -96,5 +96,5 @@ function Mini({ icon, label, value }: { icon: React.ReactNode; label: string; va
 }
 
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(value))
+  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value))
 }

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
-import { BellRing, CheckCheck, ClipboardList, GraduationCap, Megaphone, MessageSquareText, ScanLine, UserRoundPlus, X } from 'lucide-react'
+import { BellRing, CheckCheck, CircleHelp, ClipboardList, GraduationCap, Megaphone, MessageSquareText, ScanLine, UserRoundPlus, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui'
 import { ApiError, apiRequest } from '@/lib/api/client'
+import { formatDateTime24 } from '@/lib/time'
 
 type Notification = {
   id: number
@@ -23,6 +24,7 @@ type NotificationResponse = {
 const icons = {
   announcement: Megaphone,
   assignment: ClipboardList,
+  quiz: CircleHelp,
   discussion: MessageSquareText,
   attendance: ScanLine,
   enrollment: GraduationCap,
@@ -183,7 +185,7 @@ export function NotificationDrawer({
               </div>
               {notification.body && <p className="mt-1 text-xs leading-5 text-slate-500">{notification.body}</p>}
               <small className="mt-2 block text-[10px] text-slate-400">
-                {new Date(notification.created_at).toLocaleString('id-ID')}
+                {formatDateTime24(notification.created_at)}
               </small>
             </div>
           </button>

@@ -41,14 +41,14 @@ export default function TeacherDashboard() {
   const materials = useMemo(() => classes.reduce((total, item) => total + (item.materials_count ?? 0), 0), [classes])
   const name = user?.name?.trim().replace(/[.]+$/, '') || 'Guru'
 
-  return <AppShell title="Ringkasan Guru">
+  return <AppShell title="Ringkasan Guru" hideSearch>
     <PageHeader eyebrow="appleEdu • Kelas Digital" title={`Selamat datang, ${name}.`} description="Kelola kelas digital, susun materi, dan pantau kesiapan konten untuk siswa." action={<Link to="/teacher/classrooms"><Button><Plus size={16}/>Kelola kelas</Button></Link>}/>
     {error && <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <Stat icon={<BookOpen/>} n={loading ? '…' : String(classes.length)} t="Kelas digital" note={loading ? 'Memuat' : `${published} dipublikasikan`}/>
       <Stat icon={<CheckCircle2/>} n={loading ? '…' : String(materials)} t="Materi dibuat" note="Materi akademik"/>
-      <Stat icon={<ClipboardCheck/>} n={loading || pendingAssignments === null ? '…' : String(pendingAssignments)} t="Tugas perlu dinilai" note="Submission terkirim"/>
-      <Stat icon={<FileQuestion/>} n={loading || pendingQuizReviews === null ? '…' : String(pendingQuizReviews)} t="Kuis perlu dinilai" note="Jawaban kuis menunggu review"/>
+      <Stat icon={<ClipboardCheck/>} n={loading || pendingAssignments === null ? '…' : String(pendingAssignments)} t="Tugas perlu dinilai" note="Tugas terkumpul"/>
+      <Stat icon={<FileQuestion/>} n={loading || pendingQuizReviews === null ? '…' : String(pendingQuizReviews)} t="Kuis perlu dinilai" note="Jawaban kuis menunggu penilaian"/>
     </div>
     <div className="mt-7 grid gap-5 xl:grid-cols-[1.35fr_.65fr]">
       <Card className="p-5">

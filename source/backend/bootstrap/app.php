@@ -23,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(EnforcePortalHostBoundary::class);
 
         $middleware->statefulApi();
+        $middleware->validateCsrfTokens(except: ['api/*']);
 
         $middleware->alias([
             'role' => EnsureUserHasRole::class,
@@ -42,5 +43,10 @@ return Application::configure(basePath: dirname(__DIR__))
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $exceptions->shouldRenderJsonWhen(function (\Illuminate\Http\Request $request, \Throwable $e) {
+            if ($request->is('api/*')) {
+                return true;
+            }
+            return $request->expectsJson();
+        });
     })->create();

@@ -5,6 +5,7 @@ import AppShell from '@/components/layout/AppShell'
 import { Button, Card } from '@/components/ui'
 import { quizApi, type AttemptQuestion, type QuizAttempt } from '@/features/quiz/api'
 import { ApiError } from '@/lib/api/client'
+import { formatTimerSeconds } from '@/lib/time'
 
 export default function StudentQuizAttempt() {
   const { attemptId } = useParams()
@@ -22,6 +23,7 @@ export default function StudentQuizAttempt() {
   const pendingSaveCount = useRef(0)
   const saveQueue = useRef<Promise<void>>(Promise.resolve())
   const failedAnswers = useRef(new Set<number>())
+  const serverOffsetRef = useRef<number>(0)
   const submitRef = useRef<(automatic?: boolean) => Promise<void>>(async () => {})
 
   useEffect(() => {
@@ -45,10 +47,22 @@ export default function StudentQuizAttempt() {
 
     quizApi.student.attempt(id)
       .then(result => {
-        if (active) setAttempt(result.data)
+        if (!active) return
+        setAttempt(result.data)
+        if (result.data.server_time) {
+          const serverTimestamp = new Date(result.data.server_time).getTime()
+          serverOffsetRef.current = serverTimestamp - Date.now()
+        }
+        if (typeof result.data.remaining_seconds === 'number') {
+          setSecondsLeft(result.data.remaining_seconds)
+        }
       })
       .catch(cause => {
         if (!active) return
+        if (cause instanceof ApiError && cause.status === 409) {
+          navigate(`/quiz/results/${id}`, { replace: true })
+          return
+        }
         setError(cause instanceof ApiError && cause.status === 404
           ? 'Attempt ujian tidak ditemukan atau tidak tersedia untuk akunmu.'
           : cause instanceof Error ? cause.message : 'Attempt tidak tersedia.')
@@ -60,7 +74,7 @@ export default function StudentQuizAttempt() {
     return () => {
       active = false
     }
-  }, [id])
+  }, [id, navigate])
 
   const answeredCount = useMemo(() => attempt?.questions.filter(isAnswered).length ?? 0, [attempt])
   const question = attempt?.questions[questionIndex]
@@ -82,12 +96,18 @@ export default function StudentQuizAttempt() {
 
     const request = saveQueue.current.then(async () => {
       try {
-        await quizApi.student.saveAnswer(attempt.id, {
+        const res = await quizApi.student.saveAnswer(attempt.id, {
           quiz_question_id: target.id,
           selected_option_id: patch?.selected_option_id,
           boolean_answer: patch?.boolean_answer,
           text_answer: patch?.text_answer,
         })
+        if (res.server_time) {
+          serverOffsetRef.current = new Date(res.server_time).getTime() - Date.now()
+        }
+        if (typeof res.remaining_seconds === 'number') {
+          setSecondsLeft(res.remaining_seconds)
+        }
         failedAnswers.current.delete(target.id)
       } catch (cause) {
         failedAnswers.current.add(target.id)
@@ -115,13 +135,21 @@ export default function StudentQuizAttempt() {
     setError('')
 
     try {
-      await saveQueue.current
-      if (failedAnswers.current.size > 0) {
+      try {
+        await saveQueue.current
+      } catch {
+        // Abaikan error queue saat auto submit waktu habis
+      }
+      if (!automatic && failedAnswers.current.size > 0) {
         throw new Error('Ada jawaban yang belum berhasil tersimpan. Periksa pesan penyimpanan lalu coba kirim lagi.')
       }
       const result = await quizApi.student.submit(attempt.id)
       navigate(`/quiz/results/${result.data.id}`, { replace: true })
     } catch (cause) {
+      if (cause instanceof ApiError && (cause.status === 409 || cause.status === 422)) {
+        navigate(`/quiz/results/${attempt.id}`, { replace: true })
+        return
+      }
       submitGuard.current = false
       setSubmitting(false)
       setError(cause instanceof Error ? cause.message : 'Gagal mengirim ujian.')
@@ -135,7 +163,8 @@ export default function StudentQuizAttempt() {
 
     function tick() {
       if (expirationTime === null) return
-      const remaining = Math.max(0, Math.floor((expirationTime - Date.now()) / 1000))
+      const currentServerTime = Date.now() + serverOffsetRef.current
+      const remaining = Math.max(0, Math.floor((expirationTime - currentServerTime) / 1000))
       setSecondsLeft(remaining)
       if (remaining === 0 && !autoSubmitStarted.current && !submitGuard.current) {
         autoSubmitStarted.current = true
@@ -184,7 +213,7 @@ export default function StudentQuizAttempt() {
             <h2 className="truncate text-xl font-semibold">{attempt.quiz.title}</h2>
           </div>
           <div className={`flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold ${secondsLeft < 300 ? 'bg-red-50 text-red-700' : 'bg-slate-950 text-white'}`}>
-            <Clock3 size={17} />{formatTime(secondsLeft)}
+            <Clock3 size={17} />{formatTimerSeconds(secondsLeft)}
           </div>
           <span role="status" className="text-xs text-slate-400">{saving ? 'Menyimpan jawaban...' : 'Jawaban tersimpan'}</span>
         </div>
@@ -305,6 +334,3 @@ function isAnswered(question: AttemptQuestion) {
   ))
 }
 
-function formatTime(seconds: number) {
-  return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
-}

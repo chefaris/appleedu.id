@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Panduan &amp; Rules Admin Sekolah (Tenant) appleEdu</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+
+    @page {
+      size: A4;
+      margin: 15mm 14mm 15mm 14mm;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: #1e293b;
+      background: #ffffff;
+      line-height: 1.5;
+      font-size: 13px;
+    }
+
+    .container {
+      max-width: 100%;
+      margin: 0 auto;
+    }
+
+    /* Header Card */
+    .header-card {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #0369a1 100%);
+      border-radius: 14px;
+      padding: 24px 28px;
+      color: #ffffff;
+      margin-bottom: 20px;
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.12);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .header-card::after {
+      content: "";
+      position: absolute;
+      top: -30px;
+      right: -30px;
+      width: 160px;
+      height: 160px;
+      background: radial-gradient(circle, rgba(14, 165, 233, 0.3) 0%, transparent 70%);
+      border-radius: 50%;
+    }
+
+    .brand-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      padding: 3px 10px;
+      border-radius: 9999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+      color: #bae6fd;
+    }
+
+    .doc-title {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      line-height: 1.25;
+      margin-bottom: 6px;
+    }
+
+    .doc-subtitle {
+      font-size: 12.5px;
+      color: #e2e8f0;
+      max-width: 88%;
+      font-weight: 400;
+      line-height: 1.45;
+    }
+
+    .meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.15);
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+
+    .meta-item strong {
+      color: #f8fafc;
+      font-weight: 600;
+    }
+
+    /* Section Headings */
+    .section-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 18px 0 10px 0;
+      padding-bottom: 5px;
+      border-bottom: 2px solid #e2e8f0;
+      page-break-after: avoid;
+      break-after: avoid;
+    }
+
+    .number-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      background: #0284c7;
+      color: white;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    /* Grid & Cards */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 12px 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    .card-highlight {
+      border-left: 4px solid #0284c7;
+      background: #f8fafc;
+    }
+
+    .card-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #1e293b;
+      margin-bottom: 3px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .card-desc {
+      font-size: 11.5px;
+      color: #64748b;
+      line-height: 1.45;
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      overflow: hidden;
+      margin: 10px 0 14px 0;
+      font-size: 11.5px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    th {
+      background: #f1f5f9;
+      color: #334155;
+      font-weight: 700;
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid #cbd5e1;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #f1f5f9;
+      color: #334155;
+      vertical-align: top;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 10.5px;
+      font-weight: 600;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .badge-blue { background: #e0f2fe; color: #0369a1; }
+    .badge-green { background: #dcfce7; color: #15803d; }
+    .badge-amber { background: #fef3c7; color: #b45309; }
+    .badge-red { background: #fee2e2; color: #b91c1c; }
+    .badge-purple { background: #f3e8ff; color: #6b21a8; }
+    .badge-gray { background: #f1f5f9; color: #475569; }
+
+    /* Alert Boxes */
+    .alert-box {
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin: 10px 0;
+      font-size: 11.5px;
+      line-height: 1.45;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    .alert-danger {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #991b1b;
+    }
+
+    .alert-info {
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      color: #0369a1;
+    }
+
+    .alert-warning {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #92400e;
+    }
+
+    .alert-box strong {
+      font-weight: 700;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .page-break {
+      page-break-before: always;
+      break-before: page;
+    }
+
+    /* Footer */
+    .doc-footer {
+      margin-top: 18px;
+      padding-top: 10px;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10.5px;
+      color: #94a3b8;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    
+    <!-- HEADER CARD -->
+    <div class="header-card">
+      <div class="brand-pill">appleEdu School Platform &bull; Tenant Administration</div>
+      <h1 class="doc-title">Panduan Tata Kelola &amp; Rules Admin Sekolah</h1>
+      <p class="doc-subtitle">
+        Pedoman operasional lengkap, batasan sistem (rules), manajemen master akademik, pembagian kelas, pengawasan kegiatan belajar mengajar, dan keamanan data tingkat sekolah (tenant).
+      </p>
+      <div class="meta-bar">
+        <div class="meta-item">Versi Sistem: <strong>v1.0 Stable</strong></div>
+        <div class="meta-item">Tingkat Hak Akses: <strong>Administrator Sekolah (Tenant Admin)</strong></div>
+        <div class="meta-item">Lingkup Basis Data: <strong>Isolated Tenant Database</strong></div>
+        <div class="meta-item">Status Dokumen: <strong>Resmi &bull; Berlaku</strong></div>
+      </div>
+    </div>
+
+    <!-- BAGIAN 1: KEDUDUKAN & WEWENANG -->
+    <div class="section-title">
+      <span class="number-badge">1</span>
+      Kedudukan &amp; Tanggung Jawab Admin Sekolah
+    </div>
+    <p style="font-size: 12px; color: #475569; margin-bottom: 8px;">
+      <strong>Administrator Sekolah</strong> adalah penanggung jawab tertinggi di dalam lingkungan digital sekolah masing-masing. Admin bertugas membangun dan memelihara fondasi akademik digital agar seluruh guru dan siswa dapat menjalankan kegiatan belajar mengajar tanpa kendala teknis.
+    </p>
+
+    <div class="grid-2">
+      <div class="card card-highlight">
+        <div class="card-title">
+          <span class="badge badge-blue">ADMIN SEKOLAH</span> Penata Fondasi Akademik
+        </div>
+        <div class="card-desc">
+          Bertanggung jawab penuh atas data struktural: tahun ajaran, kurikulum/jurusan, rombongan belajar (rombel), data guru dan siswa, serta penempatan kelas dan penugasan mata pelajaran.
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span class="badge badge-green">PENGGUNA AKADEMIK</span> Guru &amp; Siswa
+        </div>
+        <div class="card-desc">
+          <strong>Guru:</strong> Mengunggah materi belajar, memberikan tugas, menyelenggarakan kuis/CBT, dan mengelola nilai.<br>
+          <strong>Siswa:</strong> Menerima materi, mengirim jawaban tugas, mengerjakan ujian, dan memantau absensi.
+        </div>
+      </div>
+    </div>
+
+    <!-- BAGIAN 2: 5 PILAR FUNGSI ADMIN SEKOLAH -->
+    <div class="section-title">
+      <span class="number-badge">2</span>
+      Lima Pilar Fungsi Utama Admin Sekolah
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">1. Manajemen Master Akademik Terpadu</div>
+        <div class="card-desc">
+          Menyusun struktur hierarki akademik: Tahun Ajaran (aktif/nonaktif), Semester (Ganjil/Genap), Jurusan/Program Keahlian, Daftar Mata Pelajaran, dan Rombongan Belajar (Rombel).
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">2. Manajemen Pengguna &amp; Penempatan (Enrollment)</div>
+        <div class="card-desc">
+          Mendaftarkan akun Guru dan Siswa (secara manual atau melalui import massal Excel/CSV), menempatkan siswa ke rombel kelas yang tepat, serta mengaitkan guru ke mata pelajaran yang diampu.
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">3. Monitoring Kelas Digital &amp; Beban Guru</div>
+        <div class="card-desc">
+          Memantau keaktifan kelas digital: memeriksa apakah guru sudah membuat materi ajar, mengecek jumlah penugasan yang diberikan, serta meninjau persentase partisipasi siswa.
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">4. Analitik Kehadiran &amp; Evaluasi Belajar</div>
+        <div class="card-desc">
+          Melihat rekapitulasi kehadiran harian siswa dan guru (Hadir, Sakit, Izin, Alpa), memantau tren absensi per rombel, serta mengamati grafik rata-rata performa akademik sekolah.
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom: 10px;">
+      <div class="card-title">5. Dukungan Akun, Reset Password &amp; Audit Trail</div>
+      <div class="card-desc">
+        Memverifikasi dan menyetujui permintaan reset kata sandi dari siswa dan guru, mengatur password darurat, serta memantau log aktivitas sistem untuk audit keamanan dan pencegahan kecurangan.
+      </div>
+    </div>
+
+    <!-- HALAMAN BARU UNTUK TABEL MENU & RULES -->
+    <div class="page-break"></div>
+
+    <!-- BAGIAN 3: MATRIKS MENU & OPERASIONAL LENGKAP -->
+    <div class="section-title">
+      <span class="number-badge">3</span>
+      Matriks Menu &amp; Tugas Operasional Admin Sekolah
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 20%;">Menu Portal</th>
+          <th style="width: 40%;">Fungsi &amp; Ruang Lingkup Data</th>
+          <th style="width: 40%;">Tugas / Standard Operating Procedure (SOP)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Overview</strong><br><span class="badge badge-gray">Dashboard</span></td>
+          <td>Metrik ringkasan eksekutif: total siswa aktif, total guru, jumlah mata pelajaran, rombel kelas aktif, dan indikator koneksi database.</td>
+          <td>Pemeriksaan berkala setiap pagi untuk memastikan jumlah data sinkron dan tidak ada kegagalan koneksi sistem sekolah.</td>
+        </tr>
+        <tr>
+          <td><strong>Master Akademik</strong><br><span class="badge badge-blue">Academic Tab</span></td>
+          <td>
+            9 Tab Pengelolaan Utama:<br>
+            • <em>Tahun Ajaran &amp; Semester</em><br>
+            • <em>Jurusan &amp; Mata Pelajaran</em><br>
+            • <em>Rombel &amp; Penempatan Siswa</em><br>
+            • <em>Guru &amp; Penugasan Mengajar</em>
+          </td>
+          <td>
+            <strong>Awal Semester:</strong><br>
+            1. Buat tahun ajaran baru &amp; aktifkan.<br>
+            2. Buat rombel kelas (misal: X RPL 1).<br>
+            3. Lakukan <em>Enrollment</em> siswa ke rombel.<br>
+            4. Atur <em>Teaching Assignment</em> (Guru &rarr; Mapel &rarr; Rombel).
+          </td>
+        </tr>
+        <tr>
+          <td><strong>Import Massal</strong><br><span class="badge badge-green">Excel / CSV</span></td>
+          <td>Fitur upload file tabular untuk menginput ratusan data siswa, guru, atau rombel dalam satu kali klik.</td>
+          <td>Unduh template resmi Excel, isi kolom sesuai format (NISN/NIP, Nama, Email), dan periksa pesan validasi sebelum submit.</td>
+        </tr>
+        <tr>
+          <td><strong>Monitoring Kelas</strong><br><span class="badge badge-purple">Classroom Monitor</span></td>
+          <td>Pemantauan langsung seluruh kelas digital guru, kelengkapan materi ajar, dan status penugasan.</td>
+          <td>Mengevaluasi guru yang belum mengunggah materi atau guru yang memiliki kelas pasif di tengah periode belajar mengajar.</td>
+        </tr>
+        <tr>
+          <td><strong>Analitik Absensi</strong><br><span class="badge badge-amber">Attendance</span></td>
+          <td>Rekapitulasi persentase kehadiran siswa per jurusan/kelas dan rekap absensi pengajaran guru.</td>
+          <td>Mengekspor laporan kehadiran bulanan untuk kepala sekolah dan menindaklanjuti kelas dengan tingkat alpa di atas ambang batas.</td>
+        </tr>
+        <tr>
+          <td><strong>Reset Password</strong><br><span class="badge badge-red">Security Resets</span></td>
+          <td>Daftar permohonan reset password dari pengguna yang terkendala login atau lupa kata sandi.</td>
+          <td>Melakukan verifikasi identitas pemohon, menyetujui reset, dan menginformasikan kata sandi baru melalui saluran komunikasi resmi sekolah.</td>
+        </tr>
+        <tr>
+          <td><strong>Log Aktivitas</strong><br><span class="badge badge-gray">Audit Trail</span></td>
+          <td>Pencatatan riwayat setiap tindakan penting (pembuatan tugas, perubahan nilai, penghapusan data, login).</td>
+          <td>Investigasi bila terjadi ketidaksesuaian data nilai atau potensi pelanggaran akun guru/siswa.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- BAGIAN 4: RULES & BATASAN SISTEM -->
+    <div class="section-title">
+      <span class="number-badge">4</span>
+      Rules &amp; Batasan Sistem (System Boundary Rules)
+    </div>
+
+    <div class="alert-box alert-danger">
+      <strong>Rule 1: Batas Isolasi Data Sekolah (Tenant Isolation Boundary)</strong>
+      Admin Sekolah hanya memiliki hak akses penuh atas database sekolahnya sendiri. Admin Sekolah tidak memiliki hak atau akses untuk membaca, menyunting, atau mengekspor data sekolah lain pada platform. Login wajib dilakukan melalui subdomain sekolah (contoh: <code>pratama.appleedu.id</code> atau <code>pratama.localhost:5173</code>).
+    </div>
+
+    <div class="alert-box alert-warning">
+      <strong>Rule 2: Aturan Integritas Relasi Akademik (Relational Integrity)</strong>
+      Sistem appleEdu menerapkan validasi ketat agar kegiatan belajar tidak terputus:
+      <ul style="margin-left: 16px; margin-top: 4px;">
+        <li><strong>Hanya 1 Tahun Ajaran &amp; Semester Aktif:</strong> Mengaktifkan semester baru otomatis menonaktifkan status semester lama.</li>
+        <li><strong>Satu Siswa Satu Rombel:</strong> Siswa tidak diizinkan terdaftar ganda di dua rombel kelas reguler berbeda pada periode ajaran yang sama.</li>
+        <li><strong>Syarat Terbentuknya Kelas:</strong> Kelas digital tidak dapat digunakan sebelum Admin melakukan <em>Teaching Assignment</em> (menautkan guru ke mapel dan rombel).</li>
+        <li><strong>Proteksi Hapus Berantai:</strong> Rombel atau mapel yang sudah memiliki histori pengumpulan tugas/ujian tidak boleh dihapus sembarangan guna menjaga integritas nilai rapor.</li>
+      </ul>
+    </div>
+
+    <div class="alert-box alert-info">
+      <strong>Rule 3: Batasan Kuota Paket Langganan (Subscription Limits)</strong>
+      Admin Sekolah terikat pada kuota paket yang disewa dari Superadmin:
+      <ul style="margin-left: 16px; margin-top: 4px;">
+        <li><strong>Batas Maksimum Siswa (Max Students):</strong> Jika kuota paket 250 siswa telah tercapai, penambahan siswa baru akan otomatis ditolak sistem sampai sekolah melakukan upgrade paket ke Superadmin.</li>
+        <li><strong>Kapasitas File Disk (Storage GB):</strong> Upload materi video atau berkas tugas guru/siswa akan dibatasi jika kapasitas disk tenant telah melampaui batas paket.</li>
+        <li><strong>Ujian CBT Bersamaan:</strong> Jumlah siswa yang dapat menempuh tes online secara serentak dibatasi sesuai kapasitas CBT paket.</li>
+      </ul>
+    </div>
+
+    <!-- FOOTER -->
+    <div class="doc-footer">
+      <div>Dokumen Resmi appleEdu V1.0 Stable &bull; Hak Cipta Dilindungi</div>
+      <div>Dicetak otomatis melalui Portal Sekolah &bull; Halaman 2 dari 2</div>
+    </div>
+
+  </div>
+</body>
+</html>
+

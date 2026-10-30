@@ -41,6 +41,14 @@ export type ManagedTenant = {
     is_active: boolean
   } | null
   billing_status: 'inactive' | 'expired' | 'expiring' | 'current'
+  metrics?: {
+    students: number
+    max_students: number
+    teachers: number
+    max_teachers: number
+    cbt_sessions: number
+    max_cbt_sessions: number
+  }
 }
 
 export type TenantListMeta = {
@@ -94,6 +102,17 @@ export const superAdminApi = {
   updatePlan: (id: number, payload: Partial<PlanPayload>) =>
     apiRequest<{ message: string; data: SubscriptionPlan }>(`/superadmin/plans/${id}`, {
       method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  updateProfile: (payload: {
+    name: string
+    email: string
+    current_password?: string
+    password?: string
+    password_confirmation?: string
+  }) =>
+    apiRequest<{ message: string; user: any }>('/superadmin/profile', {
+      method: 'PUT',
       body: JSON.stringify(payload),
     }),
 }

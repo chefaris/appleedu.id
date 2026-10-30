@@ -27,6 +27,7 @@ use App\Http\Controllers\Api\V1\Student\CommunicationController as StudentCommun
 use App\Http\Controllers\Api\V1\Teacher\AttendanceController as TeacherAttendanceController;
 use App\Http\Controllers\Api\V1\Student\AttendanceController as StudentAttendanceController;
 use App\Http\Controllers\Api\V1\Admin\AttendanceAnalyticsController;
+use App\Http\Controllers\Api\V1\Admin\ClassroomMonitoringController;
 use App\Http\Controllers\Api\V1\SuperAdmin\TenantManagementController;
 use Illuminate\Support\Facades\Route;
 
@@ -53,12 +54,11 @@ Route::prefix('v1')->group(function () {
         Route::post('/tenants/{tenant}/admin-password', [TenantManagementController::class, 'resetAdminPassword']);
         Route::patch('/tenants/{tenant}', [TenantManagementController::class, 'update']);
         Route::delete('/tenants/{tenant}', [TenantManagementController::class, 'destroy']);
+        Route::put('/profile', [TenantManagementController::class, 'updateSuperAdminProfile']);
     });
 
     Route::middleware(['tenant.required', 'auth:sanctum', 'enforce_subscription_quota'])->group(function () {
         Route::put('/auth/me', [CurrentUserController::class, 'update']);
-        Route::get('/material-files/{id}', MaterialFileController::class);
-        Route::get('/assignment-files/{kind}/{id}', AssignmentFileController::class)->where('kind','attachment|submission');
         Route::get('/student/ping', fn()=>response()->json(['message'=>'student-ok']))->middleware('role:student');
         Route::get('/teacher/ping', fn()=>response()->json(['message'=>'teacher-ok']))->middleware('role:teacher');
         Route::get('/admin/ping', fn()=>response()->json(['message'=>'admin-ok']))->middleware('role:admin');
@@ -67,11 +67,22 @@ Route::prefix('v1')->group(function () {
             ->middleware('role:admin');
         Route::put('/admin/password-reset-requests/{id}/reset', [\App\Http\Controllers\Api\V1\Admin\PasswordResetRequestController::class, 'reset'])
             ->middleware('role:admin');
+        Route::get('/admin/classrooms/monitoring', [ClassroomMonitoringController::class, 'index'])
+            ->middleware('role:admin');
+        Route::get('/admin/classrooms/monitoring/{id}', [ClassroomMonitoringController::class, 'show'])
+            ->middleware('role:admin');
+        Route::get('/admin/activity-logs', [\App\Http\Controllers\Api\V1\Admin\ActivityLogController::class, 'index'])
+            ->middleware('role:admin');
 
         Route::get('/notifications', [NotificationController::class,'index']);
         Route::post('/notifications/read-all', [NotificationController::class,'readAll']);
         Route::post('/notifications/{id}/read', [NotificationController::class,'read']);
         Route::get('/attendance-evidence/{recordId}', AttendanceEvidenceController::class);
+
+        Route::get('/reminders', [\App\Http\Controllers\Api\V1\PersonalReminderController::class, 'index']);
+        Route::post('/reminders', [\App\Http\Controllers\Api\V1\PersonalReminderController::class, 'store']);
+        Route::put('/reminders/{id}', [\App\Http\Controllers\Api\V1\PersonalReminderController::class, 'update']);
+        Route::delete('/reminders/{id}', [\App\Http\Controllers\Api\V1\PersonalReminderController::class, 'destroy']);
 
         Route::prefix('admin/academic')->middleware('role:admin')->group(function () {
             Route::get('/overview', AcademicOverviewController::class);
@@ -90,12 +101,17 @@ Route::prefix('v1')->group(function () {
             Route::delete('/teachers/{id}', [PeopleController::class,'destroyTeacher']);
             Route::get('/enrollments', [EnrollmentController::class,'index']);
             Route::post('/enrollments', [EnrollmentController::class,'store']);
+            Route::put('/enrollments/{id}', [EnrollmentController::class,'update']);
             Route::delete('/enrollments/{id}', [EnrollmentController::class,'destroy']);
             Route::get('/teaching-assignments', [TeachingAssignmentController::class,'index']);
             Route::post('/teaching-assignments', [TeachingAssignmentController::class,'store']);
+            Route::put('/teaching-assignments/{id}', [TeachingAssignmentController::class,'update']);
             Route::delete('/teaching-assignments/{id}', [TeachingAssignmentController::class,'destroy']);
             Route::get('/learning-analytics', LearningAnalyticsController::class);
-            Route::get('/attendance-analytics', AttendanceAnalyticsController::class);
+            Route::get('/attendance-analytics', [AttendanceAnalyticsController::class, 'index']);
+            Route::get('/attendance-sessions/{id}', [AttendanceAnalyticsController::class, 'showSession']);
+            Route::put('/attendance-sessions/{sessionId}/records', [AttendanceAnalyticsController::class, 'updateRecord']);
+            Route::get('/attendance-students/{studentId}', [AttendanceAnalyticsController::class, 'studentHistory']);
         });
 
         Route::prefix('teacher')->middleware('role:teacher')->group(function () {
@@ -105,6 +121,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/classrooms/{id}', [TeacherClassroomController::class, 'show']);
             Route::put('/classrooms/{id}', [TeacherClassroomController::class, 'update']);
             Route::post('/classrooms/{id}/publish', [TeacherClassroomController::class, 'publish']);
+            Route::post('/classrooms/{id}/clone-content', [TeacherClassroomController::class, 'cloneContent']);
             Route::delete('/classrooms/{id}', [TeacherClassroomController::class, 'destroy']);
 
             Route::post('/classrooms/{classroomId}/sections', [TeacherCourseSectionController::class, 'store']);
@@ -142,6 +159,8 @@ Route::prefix('v1')->group(function () {
             Route::put('/question-bank/{id}', [TeacherQuestionBankController::class, 'update']);
             Route::delete('/question-bank/{id}', [TeacherQuestionBankController::class, 'destroy']);
             Route::post('/quizzes/{quizId}/questions', [TeacherQuestionBankController::class, 'createForQuiz']);
+            Route::post('/quizzes/{quizId}/questions/bulk', [TeacherQuestionBankController::class, 'bulkCreateForQuiz']);
+            Route::put('/quizzes/{quizId}/questions/{quizQuestionId}', [TeacherQuestionBankController::class, 'updateQuizQuestion']);
             Route::post('/quizzes/{quizId}/questions/from-bank', [TeacherQuestionBankController::class, 'addToQuiz']);
             Route::delete('/quizzes/{quizId}/questions/{quizQuestionId}', [TeacherQuestionBankController::class, 'removeFromQuiz']);
             Route::get('/quizzes/{quizId}/attempts', [TeacherQuizAttemptController::class, 'index']);

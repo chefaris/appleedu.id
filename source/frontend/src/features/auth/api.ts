@@ -18,6 +18,7 @@ export const authApi = {
   async updateProfile(payload: {
     name: string
     email: string
+    phone?: string
     current_password?: string
     password?: string
     password_confirmation?: string

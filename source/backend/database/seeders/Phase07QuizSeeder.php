@@ -14,14 +14,17 @@ class Phase07QuizSeeder extends Seeder
     public function run(): void
     {
         $teacher = User::where('username', 'guru1')->firstOrFail();
-        $classroom = Classroom::where('created_by', $teacher->id)->orderBy('id')->firstOrFail();
+        $classroom = Classroom::where('created_by', $teacher->id)
+            ->whereHas('teachingAssignment.classGroup', fn ($q) => $q->where('name', 'XI PPLG 1'))
+            ->first() ?? Classroom::where('created_by', $teacher->id)->orderBy('id')->firstOrFail();
+
         $subjectId = $classroom->teachingAssignment?->subject_id;
         $quiz = Quiz::updateOrCreate(
-            ['classroom_id' => $classroom->id, 'title' => 'Kuis Aktif — Pemahaman Materi'],
+            ['classroom_id' => $classroom->id, 'title' => 'Kuis Formatif 01 — Arsitektur RESTful API & Database Modern'],
             [
                 'created_by' => $teacher->id,
-                'description' => 'Kuis pilihan ganda dan esai untuk mengukur pemahaman materi.',
-                'instructions' => 'Jawab seluruh soal dan kirim sebelum waktu pengerjaan berakhir.',
+                'description' => 'Evaluasi formatif pemahaman arsitektur RESTful API, protokol HTTP, dan perancangan skema database relasional.',
+                'instructions' => 'Kerjakan 8 soal pilihan ganda dan 2 soal esai dengan teliti. Waktu pengerjaan maksimal 30 menit. KKM: 75.',
                 'opens_at' => now()->subHour(),
                 'closes_at' => now()->addDays(7),
                 'time_limit_minutes' => 30,
@@ -36,16 +39,116 @@ class Phase07QuizSeeder extends Seeder
         );
 
         $questions = [
-            ['multiple_choice', 'Apa tujuan utama mempelajari konsep dasar sebelum praktik?', 'Konsep dasar membantu memilih langkah yang tepat saat menghadapi kasus.', 10, [['Memahami alasan di balik langkah kerja', true], ['Menghafal semua jawaban tanpa konteks', false], ['Menghindari evaluasi hasil', false], ['Mengurangi kebutuhan latihan', false]]],
-            ['multiple_choice', 'Langkah pertama yang paling tepat saat menganalisis sebuah masalah adalah ...', 'Masalah perlu dipahami sebelum menentukan solusi.', 10, [['Mengidentifikasi fakta dan tujuan masalah', true], ['Langsung memilih jawaban tercepat', false], ['Mengabaikan informasi yang tersedia', false], ['Menyalin penyelesaian orang lain', false]]],
-            ['multiple_choice', 'Mengapa bukti atau data pendukung diperlukan dalam sebuah kesimpulan?', 'Bukti membantu menguji apakah kesimpulan didukung informasi.', 10, [['Agar kesimpulan dapat dipertanggungjawabkan', true], ['Agar jawaban menjadi lebih panjang', false], ['Untuk mengganti proses berpikir', false], ['Supaya tidak perlu menyebut sumber', false]]],
-            ['multiple_choice', 'Manakah contoh penerapan berpikir kritis?', 'Berpikir kritis menilai bukti dan membandingkan alternatif.', 10, [['Membandingkan beberapa sumber sebelum menyimpulkan', true], ['Menerima informasi pertama tanpa pemeriksaan', false], ['Menghapus data yang tidak sesuai dugaan', false], ['Menghindari pertanyaan lanjutan', false]]],
-            ['multiple_choice', 'Sebuah hasil tidak sesuai perkiraan. Tindakan belajar yang paling tepat adalah ...', 'Evaluasi proses dapat mengungkap penyebab perbedaan hasil.', 10, [['Memeriksa kembali langkah dan asumsi yang digunakan', true], ['Mengubah hasil tanpa memeriksa proses', false], ['Mengabaikan hasil pengamatan', false], ['Mengulang cara yang sama tanpa evaluasi', false]]],
-            ['multiple_choice', 'Apa manfaat menyusun langkah kerja secara berurutan?', 'Urutan yang jelas meningkatkan konsistensi dan memudahkan pemeriksaan.', 10, [['Proses lebih konsisten dan mudah diperiksa', true], ['Semua masalah menjadi identik', false], ['Data tidak lagi dibutuhkan', false], ['Hasil selalu benar tanpa evaluasi', false]]],
-            ['multiple_choice', 'Informasi dari dua sumber berbeda menunjukkan hasil berbeda. Apa yang sebaiknya dilakukan?', 'Periksa metode, konteks, dan kredibilitas sumber.', 10, [['Menilai metode dan konteks kedua sumber', true], ['Memilih sumber yang paling singkat', false], ['Mengabaikan keduanya', false], ['Menggabungkan angka tanpa pemeriksaan', false]]],
-            ['multiple_choice', 'Manakah cara yang baik untuk menyampaikan hasil kerja?', 'Komunikasi yang baik menjelaskan proses, bukti, dan kesimpulan.', 10, [['Menyampaikan proses dan bukti secara runtut', true], ['Hanya menampilkan kesimpulan tanpa alasan', false], ['Menghilangkan keterbatasan data', false], ['Menggunakan istilah tanpa penjelasan', false]]],
-            ['essay', 'Jelaskan satu konsep dari materi yang dipelajari dan berikan contoh penerapannya di sekolah.', 'Jawaban dinilai berdasarkan ketepatan konsep dan relevansi contoh.', 10, []],
-            ['essay', 'Uraikan langkah yang akan Anda lakukan untuk memeriksa apakah sebuah kesimpulan didukung oleh bukti.', 'Jawaban dinilai berdasarkan urutan analisis dan penggunaan bukti.', 10, []],
+            [
+                'multiple_choice',
+                'Metode HTTP manakah yang secara semantik standar digunakan untuk memperbarui sebagian (partial update) data pada RESTful API?',
+                'Metode PATCH digunakan untuk perubahan sebagian atribut data, sedangkan PUT digunakan untuk menimpa (replace) seluruh resource.',
+                10,
+                [
+                    ['PATCH', true],
+                    ['PUT', false],
+                    ['POST', false],
+                    ['GET', false],
+                ],
+            ],
+            [
+                'multiple_choice',
+                'Dalam protokol HTTP RESTful API, status code manakah yang menunjukkan bahwa sebuah resource baru telah berhasil dibuat di server?',
+                'Status code 201 Created mengindikasikan permintaan POST berhasil dan entitas baru telah tersimpan di sistem.',
+                10,
+                [
+                    ['201 Created', true],
+                    ['200 OK', false],
+                    ['204 No Content', false],
+                    ['302 Found', false],
+                ],
+            ],
+            [
+                'multiple_choice',
+                'Dalam perancangan basis data relasional, apa tujuan utama penerapan Normalisasi Bentuk Ketiga (3NF)?',
+                '3NF mensyaratkan tabel sudah memenuhi 2NF dan tidak memiliki ketergantungan transitif antar kolom non-primary key.',
+                10,
+                [
+                    ['Menghilangkan ketergantungan transitif antar atribut non-kunci', true],
+                    ['Menghapus seluruh primary key tabel agar fleksibel', false],
+                    ['Menggabungkan seluruh tabel menjadi satu file besar tanpa relasi', false],
+                    ['Memperbanyak duplikasi data untuk mempercepat respon query', false],
+                ],
+            ],
+            [
+                'multiple_choice',
+                'Perintah Git manakah yang digunakan untuk membuat branch baru bernama "feature/auth" sekaligus langsung berpindah ke branch tersebut?',
+                'Perintah "git checkout -b feature/auth" membuat branch baru dan langsung checkout ke branch yang bersangkutan.',
+                10,
+                [
+                    ['git checkout -b feature/auth', true],
+                    ['git branch new feature/auth', false],
+                    ['git merge feature/auth', false],
+                    ['git push origin feature/auth', false],
+                ],
+            ],
+            [
+                'multiple_choice',
+                'Apa perbedaan mendasar antara klausa INNER JOIN dan LEFT JOIN dalam query database MySQL?',
+                'INNER JOIN hanya menyajikan baris yang berpasangan di kedua tabel, sementara LEFT JOIN tetap menyajikan seluruh baris tabel kiri.',
+                10,
+                [
+                    ['INNER JOIN hanya mengembalikan baris yang cocok di kedua tabel, sedangkan LEFT JOIN menampilkan semua baris tabel kiri', true],
+                    ['INNER JOIN selalu menghasilkan error jika tabel kedua kosong', false],
+                    ['LEFT JOIN otomatis menghapus data duplikat pada tabel kanan', false],
+                    ['Tidak ada perbedaan sama sekali, keduanya adalah alias', false],
+                ],
+            ],
+            [
+                'multiple_choice',
+                'Pada framework React (Single Page Application), hook manakah yang digunakan untuk memanggil data (fetch) dari REST API saat komponen dipasang?',
+                'useEffect digunakan untuk menangani side effects seperti fetching API, subscription event, atau manipulasi DOM manual.',
+                10,
+                [
+                    ['useEffect', true],
+                    ['useState', false],
+                    ['useMemo', false],
+                    ['useRef', false],
+                ],
+            ],
+            [
+                'multiple_choice',
+                'Protokol keamanan web aman HTTPS beroperasi secara default pada port TCP nomor berapa?',
+                'Port 443 adalah port standar untuk lalu lintas HTTPS terenkripsi SSL/TLS, sedangkan port 80 adalah HTTP biasa.',
+                10,
+                [
+                    ['443', true],
+                    ['80', false],
+                    ['21', false],
+                    ['3306', false],
+                ],
+            ],
+            [
+                'multiple_choice',
+                'Pada struktur arsitektur framework Laravel, direktori manakah tempat penyimpanan kelas-kelas Controller API?',
+                'Controller berada di folder app/Http/Controllers untuk mengatur alur logika request dan response.',
+                10,
+                [
+                    ['app/Http/Controllers', true],
+                    ['routes/api', false],
+                    ['database/seeders', false],
+                    ['resources/views', false],
+                ],
+            ],
+            [
+                'essay',
+                'Jelaskan perbedaan mendasar antara autentikasi berbasis Session (Stateful) dan Token seperti JWT / Laravel Sanctum (Stateless)!',
+                'Penilaian mengukur pemahaman tentang penyimpanan sesi di memory/file server vs verifikasi kriptografi token di header Authorization.',
+                10,
+                [],
+            ],
+            [
+                'essay',
+                'Uraikan mengapa penggunaan Database Transaction (DB::transaction) sangat penting pada proses bisnis seperti checkout atau mutasi saldo!',
+                'Penilaian mengukur pemahaman tentang prinsip ACID (Atomicity, Consistency, Isolation, Durability) dan rollback jika terjadi kegagalan sistem.',
+                10,
+                [],
+            ],
         ];
 
         foreach ($questions as $index => [$type, $text, $explanation, $points, $options]) {
@@ -66,3 +169,4 @@ class Phase07QuizSeeder extends Seeder
         }
     }
 }
+

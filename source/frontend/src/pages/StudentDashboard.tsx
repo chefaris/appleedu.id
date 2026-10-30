@@ -258,5 +258,5 @@ function Metric({ icon, label, value, note }: { icon: ReactNode; label: string; 
 }
 
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(value))
+  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value))
 }

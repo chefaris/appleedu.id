@@ -17,7 +17,8 @@ class EnrollmentController extends Controller
     {
         $items = ClassEnrollment::with([
             'classGroup:id,name,school_id',
-            'student:id,name,username,email,school_id',
+            'student:id,name,username,email,phone,school_id',
+            'student.studentProfile:id,user_id,nis,phone',
         ])
             ->whereHas('classGroup', fn ($query) => $query->where('school_id', $request->user()->school_id))
             ->latest()
@@ -69,6 +70,40 @@ class EnrollmentController extends Controller
         return response()->json([
             'data' => $enrollment->load(['classGroup:id,name', 'student:id,name,username,email']),
         ], 201);
+    }
+
+    public function update(Request $request, int $id): JsonResponse
+    {
+        $enrollment = ClassEnrollment::whereHas(
+            'classGroup',
+            fn ($query) => $query->where('school_id', $request->user()->school_id),
+        )->findOrFail($id);
+
+        $data = $request->validate([
+            'class_group_id' => 'required|integer',
+            'student_id' => 'required|integer',
+            'enrolled_at' => 'nullable|date',
+            'status' => 'nullable|in:active,completed,transferred',
+        ]);
+
+        $classGroup = ClassGroup::query()
+            ->where('school_id', $request->user()->school_id)
+            ->findOrFail($data['class_group_id']);
+        $student = User::query()
+            ->where('school_id', $request->user()->school_id)
+            ->where('role', 'student')
+            ->findOrFail($data['student_id']);
+
+        $enrollment->update([
+            'class_group_id' => $classGroup->id,
+            'student_id' => $student->id,
+            'enrolled_at' => $data['enrolled_at'] ?? $enrollment->enrolled_at,
+            'status' => $data['status'] ?? $enrollment->status,
+        ]);
+
+        return response()->json([
+            'data' => $enrollment->fresh()->load(['classGroup:id,name', 'student:id,name,username,email']),
+        ]);
     }
 
     public function destroy(Request $request, int $id): JsonResponse

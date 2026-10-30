@@ -15,7 +15,7 @@ class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
 
-    protected $fillable = ['school_id', 'name', 'username', 'email', 'email_verified_at', 'password', 'role', 'status', 'subtitle'];
+    protected $fillable = ['school_id', 'name', 'username', 'email', 'phone', 'email_verified_at', 'password', 'role', 'status', 'subtitle'];
     protected $hidden = ['password', 'remember_token'];
 
     protected function casts(): array
@@ -61,6 +61,11 @@ class User extends Authenticatable
         return $this->hasOne(TeacherProfile::class);
     }
 
+    public function classEnrollments(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(ClassEnrollment::class, 'student_id');
+    }
+
     public function getInitialsAttribute(): string
     {
         return Str::of($this->name)
@@ -69,5 +74,21 @@ class User extends Authenticatable
             ->take(2)
             ->map(fn (string $part) => Str::upper(Str::substr($part, 0, 1)))
             ->implode('');
+    }
+
+    public function getWhatsappUrlAttribute(): ?string
+    {
+        $phone = $this->phone ?? $this->teacherProfile?->phone ?? $this->studentProfile?->phone;
+        if (! $phone) {
+            return null;
+        }
+        $digits = preg_replace('/[^0-9]/', '', (string) $phone);
+        if (str_starts_with($digits, '0')) {
+            $digits = '62'.substr($digits, 1);
+        } elseif (str_starts_with($digits, '8')) {
+            $digits = '62'.$digits;
+        }
+
+        return $digits ? 'https://wa.me/'.$digits : null;
     }
 }

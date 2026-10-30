@@ -11,6 +11,7 @@ type ImportSpec = {
   columns: string[]
   required: string[]
   help: string
+  exampleRow: (string | number | boolean)[]
 }
 
 const specs: Record<AcademicTab, ImportSpec> = {
@@ -20,6 +21,7 @@ const specs: Record<AcademicTab, ImportSpec> = {
     columns: ['name', 'starts_on', 'ends_on', 'is_active'],
     required: ['name', 'starts_on', 'ends_on'],
     help: 'Gunakan tanggal YYYY-MM-DD. is_active memakai true/false.',
+    exampleRow: ['2026/2027', '2026-07-13', '2027-06-25', true],
   },
   semesters: {
     title: 'Semester',
@@ -27,6 +29,7 @@ const specs: Record<AcademicTab, ImportSpec> = {
     columns: ['academic_year_id', 'name', 'number', 'starts_on', 'ends_on', 'is_active'],
     required: ['academic_year_id', 'name', 'number', 'starts_on', 'ends_on'],
     help: 'academic_year_id adalah ID tahun ajaran. number harus 1 atau 2.',
+    exampleRow: [1, 'Semester Ganjil', 1, '2026-07-13', '2026-12-19', true],
   },
   majors: {
     title: 'Jurusan',
@@ -34,6 +37,7 @@ const specs: Record<AcademicTab, ImportSpec> = {
     columns: ['code', 'name', 'description', 'is_active'],
     required: ['code', 'name'],
     help: 'Kode jurusan harus unik, misalnya MIPA atau IPS.',
+    exampleRow: ['RPL', 'Rekayasa Perangkat Lunak', 'Program keahlian pengembangan aplikasi & software', true],
   },
   classes: {
     title: 'Kelas / Rombel',
@@ -41,6 +45,7 @@ const specs: Record<AcademicTab, ImportSpec> = {
     columns: ['name', 'academic_year_id', 'major_id', 'homeroom_teacher_id', 'grade_level', 'capacity', 'is_active'],
     required: ['name', 'academic_year_id', 'grade_level', 'capacity'],
     help: 'Isi ID tahun ajaran, jurusan, dan wali kelas dari data master; major_id dan homeroom_teacher_id boleh kosong.',
+    exampleRow: ['X RPL 1', 1, 1, 1, 10, 36, true],
   },
   subjects: {
     title: 'Mata Pelajaran',
@@ -48,27 +53,31 @@ const specs: Record<AcademicTab, ImportSpec> = {
     columns: ['code', 'name', 'category', 'description', 'is_active'],
     required: ['code', 'name', 'category'],
     help: 'category: umum, kejuruan, atau muatan_lokal. Kode harus unik.',
+    exampleRow: ['PROG-01', 'Pemrograman Dasar', 'kejuruan', 'Pengantar logika pemrograman dan pembuatan program web', true],
   },
   teachers: {
     title: 'Guru',
     resource: 'teachers',
     columns: ['name', 'username', 'email', 'password', 'employee_no', 'phone', 'expertise'],
     required: ['name', 'username', 'email', 'password'],
-    help: 'Password awal minimal 10 karakter. Username dan email harus unik.',
+    help: 'Password awal minimal 10 karakter. Username dan email harus unik. Kolom phone diisi no. WhatsApp aktif (contoh: 081234567890).',
+    exampleRow: ['Budi Santoso, S.Pd.', 'budi.santoso', 'budi.santoso@sekolah.sch.id', 'GuruPass123!', '198501152010011002', '081234567890', 'Teknik Informatika & RPL'],
   },
   students: {
     title: 'Siswa',
     resource: 'students',
     columns: ['name', 'username', 'email', 'password', 'nis', 'nisn', 'gender', 'phone', 'parent_name', 'parent_phone'],
     required: ['name', 'username', 'email', 'password', 'nis'],
-    help: 'Password awal minimal 10 karakter. gender: L atau P. Username, email, dan NIS harus unik.',
+    help: 'Password awal minimal 10 karakter. gender: L atau P. Username, email, dan NIS harus unik. phone & parent_phone untuk WhatsApp.',
+    exampleRow: ['Ahmad Fauzi', 'ahmad.fauzi', 'ahmad.fauzi@sekolah.sch.id', 'SiswaPass123!', '20261001', '0081234567', 'L', '082198765432', 'Bambang Siswanto', '081298765432'],
   },
   enrollments: {
-    title: 'Enrollment',
+    title: 'Penempatan Siswa',
     resource: 'enrollments',
     columns: ['student_id', 'class_group_id', 'enrolled_at', 'status'],
     required: ['student_id', 'class_group_id'],
     help: 'Isi ID siswa dan ID rombel. enrolled_at memakai YYYY-MM-DD; status: active, completed, atau transferred.',
+    exampleRow: [1, 1, '2026-07-13', 'active'],
   },
   assignments: {
     title: 'Penugasan Guru',
@@ -76,6 +85,7 @@ const specs: Record<AcademicTab, ImportSpec> = {
     columns: ['teacher_id', 'subject_id', 'class_group_id', 'semester_id', 'weekly_hours'],
     required: ['teacher_id', 'subject_id', 'class_group_id', 'semester_id', 'weekly_hours'],
     help: 'Isi ID guru, mapel, rombel, dan semester. Penugasan yang sama akan diperbarui, bukan digandakan.',
+    exampleRow: [1, 1, 1, 1, 4],
   },
 }
 
@@ -177,16 +187,32 @@ export function AcademicImportDialog({ tab, onClose, onImported }: { tab: Academ
     worksheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }
     worksheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1D4ED8' } }
     worksheet.views = [{ state: 'frozen', ySplit: 1 }]
-    worksheet.columns = spec.columns.map(column => ({ width: Math.max(18, Math.min(30, column.length + 4)) }))
+
+    // Tambahkan baris pertama data sebagai CONTOH PENGISIAN
+    worksheet.addRow(spec.exampleRow)
+    const row2 = worksheet.getRow(2)
+    row2.font = { italic: false, color: { argb: 'FF0F172A' } }
+    row2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } }
+    worksheet.getCell('A2').note = 'Baris ke-2 ini adalah CONTOH PENGISIAN format. Silakan ganti/timpa dengan data nyata Anda.'
+
+    worksheet.columns = spec.columns.map((column, index) => {
+      const exampleStr = String(spec.exampleRow[index] ?? '')
+      const maxLen = Math.max(column.length, exampleStr.length)
+      return { width: Math.max(18, Math.min(42, maxLen + 5)) }
+    })
+
     const instructions = workbook.addWorksheet('Petunjuk')
     instructions.addRows([
-      ['Template import: ' + spec.title],
-      ['Isi data pada worksheet "Data", mulai dari baris kedua. Jangan mengubah nama kolom di baris pertama.'],
-      ['Kolom wajib: ' + spec.required.join(', ')],
-      [spec.help],
+      ['PANDUAN PENGISIAN TEMPLATE IMPORT: ' + spec.title.toUpperCase()],
+      [''],
+      ['1. Sheet "Data" baris pertama (Header biru) adalah nama kolom resmi, JANGAN diubah atau dihapus.'],
+      ['2. Baris ke-2 (warna abu-abu muda) adalah CONTOH PENGISIAN format data. Anda dapat langsung menimpa atau menggantinya.'],
+      ['3. Kolom wajib diisi: ' + spec.required.join(', ')],
+      ['4. Ketentuan format: ' + spec.help],
+      ['5. Setelah selesai mengisi data, simpan file sebagai .xlsx lalu unggah kembali di portal appleEdu.'],
     ])
     instructions.getColumn(1).width = 110
-    instructions.getRow(1).font = { bold: true, size: 14 }
+    instructions.getRow(1).font = { bold: true, size: 13, color: { argb: 'FF1D4ED8' } }
     const buffer = await workbook.xlsx.writeBuffer()
     const url = URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
     const anchor = document.createElement('a')
@@ -208,7 +234,7 @@ export function AcademicImportDialog({ tab, onClose, onImported }: { tab: Academ
         <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm font-semibold">Template Excel: {spec.title}</p><p className="mt-1 text-xs text-slate-600">Kolom: {spec.columns.join(', ')}</p></div><Button variant="secondary" onClick={()=>void downloadTemplate()}><Download size={15}/>Unduh template Excel</Button></div>
           <p className="mt-3 text-xs leading-5 text-slate-600">{spec.help}</p>
-          <p className="mt-2 text-[11px] text-slate-500">Jangan ubah nama header. Kolom yang wajib: {spec.required.join(', ')}. Baris kosong akan dilewati.</p>
+          <p className="mt-2 text-[11px] text-slate-500">Baris pertama data (baris 2) pada template telah diisi contoh format. Kolom wajib: {spec.required.join(', ')}. Baris kosong akan dilewati.</p>
         </div>
         <label className="block"><span className="mb-2 block text-sm font-semibold">Pilih file Excel (.xlsx)</span><input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={busy} onChange={event=>void chooseFile(event)} className="block w-full rounded-xl border border-slate-200 bg-white p-3 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-blue-700"/>{file&&<span className="mt-2 block text-xs text-slate-500">{file.name}</span>}</label>
         {parseError&&<p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{parseError}</p>}

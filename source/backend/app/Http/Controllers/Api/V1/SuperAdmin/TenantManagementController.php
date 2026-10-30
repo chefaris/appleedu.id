@@ -12,7 +12,9 @@ use App\Services\TenantProvisioningService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -142,6 +144,23 @@ class TenantManagementController extends Controller
                 $subscription = $tenant->subscriptions->sortByDesc('id')->first();
                 $endsAt = $subscription?->ends_at;
 
+                $metrics = [
+                    'students' => 0,
+                    'max_students' => (int) ($subscription?->plan?->max_students ?? 250),
+                    'teachers' => 0,
+                    'max_teachers' => 25,
+                    'cbt_sessions' => 0,
+                    'max_cbt_sessions' => (int) ($subscription?->plan?->max_concurrent_cbt ?? 25),
+                ];
+                try {
+                    $tenant->run(function () use (&$metrics) {
+                        $metrics['students'] = DB::table('users')->where('role', 'student')->count();
+                        $metrics['teachers'] = DB::table('users')->where('role', 'teacher')->count();
+                        $metrics['cbt_sessions'] = DB::table('quizzes')->count();
+                    });
+                } catch (\Throwable) {
+                }
+
                 return [
                     'id' => $tenant->id,
                     'name' => $tenant->name,
@@ -167,6 +186,7 @@ class TenantManagementController extends Controller
                         : (! $subscription || ! $subscription->is_active
                             ? 'inactive'
                             : ($endsAt && $endsAt->lte(now()->addDays(30)) ? 'expiring' : 'current')),
+                    'metrics' => $metrics,
                 ];
             }));
 
@@ -190,6 +210,7 @@ class TenantManagementController extends Controller
             'school_code' => ['nullable', 'string', 'max:30'],
             'admin_name' => ['required', 'string', 'max:150'],
             'admin_email' => ['required', 'email', 'max:255'],
+            'admin_phone' => ['nullable', 'string', 'max:35'],
             'admin_username' => ['sometimes', 'required', 'string', 'max:80', 'alpha_dash'],
             'admin_password' => ['sometimes', 'required', 'string', 'min:12', 'confirmed'],
             'plan_id' => ['required', 'integer', Rule::exists('subscription_plans', 'id')->where(fn ($query) => $query->where('is_active', true))],
@@ -207,6 +228,7 @@ class TenantManagementController extends Controller
             'school_code' => $data['school_code'] ?? null,
             'admin_name' => $data['admin_name'],
             'admin_email' => $data['admin_email'],
+            'admin_phone' => $data['admin_phone'] ?? null,
             'admin_username' => isset($data['admin_username']) ? mb_strtolower($data['admin_username']) : null,
             'admin_password' => $data['admin_password'] ?? null,
             'plan_id' => $data['plan_id'],
@@ -261,27 +283,57 @@ class TenantManagementController extends Controller
         $username = mb_strtolower((string) (data_get($adminDetails, 'username')
             ?: Str::before((string) data_get($adminDetails, 'email'), '@')));
         $email = mb_strtolower((string) data_get($adminDetails, 'email'));
-        abort_if($username === '' && $email === '', 404, 'Informasi akun admin tenant tidak ditemukan.');
-        $adminId = $record->run(function () use ($validated, $username, $email) {
+
+        $resetResult = $record->run(function () use ($validated, $username, $email) {
             $userQuery = User::query()->where('role', 'admin');
             $user = $username !== '' ? (clone $userQuery)->where('username', $username)->first() : null;
-            $user ??= $email !== '' ? $userQuery->where('email', $email)->first() : null;
+            $user ??= $email !== '' ? (clone $userQuery)->where('email', $email)->first() : null;
 
-            abort_unless($user, 404, 'Akun admin awal tenant tidak ditemukan.');
+            // Fallback: temukan admin tenant yang aktif atau urutan pertama jika initial_admin out-of-sync
+            $user ??= (clone $userQuery)->where('status', 'active')->orderBy('id')->first();
+            $user ??= (clone $userQuery)->orderBy('id')->first();
+
+            abort_unless($user, 404, 'Tidak ditemukan akun dengan role admin pada database tenant ini.');
+
             $user->password = $validated['password'];
             $user->setRememberToken(Str::random(60));
+            if (Schema::hasTable('personal_access_tokens')) {
+                $user->tokens()->delete();
+            }
             $user->save();
 
-            return $user->getKey();
+            return [
+                'id' => $user->getKey(),
+                'name' => $user->name,
+                'username' => $user->username,
+                'email' => $user->email,
+            ];
         });
+
+        // Sinkronisasi balik ke settings tenant central (self-healing)
+        $currentSettings = $record->settings ?? [];
+        $currentSettings['initial_admin'] = [
+            'name' => $resetResult['name'],
+            'username' => $resetResult['username'],
+            'email' => $resetResult['email'],
+        ];
+        $record->settings = $currentSettings;
+        $record->save();
 
         Log::notice('Tenant administrator password reset by superadmin.', [
             'tenant_id' => $record->id,
-            'admin_user_id' => $adminId,
+            'admin_user_id' => $resetResult['id'],
+            'admin_username' => $resetResult['username'],
             'actor_id' => $request->user()->getAuthIdentifier(),
         ]);
 
-        return response()->json(['message' => 'Password admin tenant berhasil diatur ulang.']);
+        return response()->json([
+            'message' => "Password admin ({$resetResult['username']} / {$resetResult['email']}) berhasil diatur ulang.",
+            'data' => [
+                'admin_username' => $resetResult['username'],
+                'admin_email' => $resetResult['email'],
+            ],
+        ]);
     }
 
     public function update(Request $request, string $tenant): JsonResponse
@@ -381,6 +433,46 @@ class TenantManagementController extends Controller
         ]);
 
         return response()->json(['message' => 'Tenant berhasil dihapus.']);
+    }
+
+    public function updateSuperAdminProfile(Request $request): JsonResponse
+    {
+        /** @var \App\Models\LandlordUser $user */
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'email' => ['required', 'email', 'max:255', Rule::unique('landlord_users', 'email')->ignore($user->id)],
+            'current_password' => ['nullable', 'string', function ($attribute, $value, $fail) use ($user, $request) {
+                if ($request->filled('password') && (! $value || ! Hash::check($value, $user->password))) {
+                    $fail('Password saat ini tidak sesuai.');
+                }
+            }],
+            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $user->name = trim($validated['name']);
+        $user->email = mb_strtolower(trim($validated['email']));
+
+        if (! empty($validated['password'])) {
+            $user->password = $validated['password'];
+        }
+
+        $user->save();
+
+        return response()->json([
+            'message' => 'Profil dan kredensial akun superadmin berhasil diperbarui.',
+            'user' => [
+                'id' => (string) $user->id,
+                'name' => $user->name,
+                'username' => $user->email,
+                'email' => $user->email,
+                'role' => 'superadmin',
+                'initials' => $user->initials,
+                'school' => 'appleEdu SaaS',
+                'subtitle' => 'Superadmin SaaS',
+            ],
+        ]);
     }
 
     private function validatePlan(Request $request, ?int $planId = null): array

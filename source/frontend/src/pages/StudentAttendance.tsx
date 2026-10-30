@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Camera, CheckCircle2, Clock3, QrCode, ShieldCheck } from 'lucide-react'
+import { CalendarDays, Camera, CheckCircle2, Clock3, QrCode, ShieldCheck, X } from 'lucide-react'
 import AppShell from '@/components/layout/AppShell'
 import { Button, Card } from '@/components/ui'
 import { apiRequest, ApiError } from '@/lib/api/client'
 import { QRCodeScanner } from '@/components/shared/QRCodeScanner'
+import { formatDateTime24, formatTime24 } from '@/lib/time'
 
 type Session = {
   id: number
@@ -28,6 +29,9 @@ export default function StudentAttendance() {
   const [scannerOpen, setScannerOpen] = useState(false)
   const [active, setActive] = useState<Session[]>([])
   const [history, setHistory] = useState<AttendanceRecord[]>([])
+  const [historyLoading, setHistoryLoading] = useState(true)
+  const [historyFromDate, setHistoryFromDate] = useState('')
+  const [historyToDate, setHistoryToDate] = useState('')
   const [selected, setSelected] = useState<Session | null>(null)
   const [token, setToken] = useState('')
   const [selfie, setSelfie] = useState<File | null>(null)
@@ -36,18 +40,35 @@ export default function StudentAttendance() {
   const [error, setError] = useState('')
 
   async function load() {
-    const [sessions, records] = await Promise.all([
-      apiRequest<Data<Session[]>>('/student/attendance/active'),
-      apiRequest<Data<AttendanceRecord[]>>('/student/attendance/history'),
-    ])
+    const sessions = await apiRequest<Data<Session[]>>('/student/attendance/active')
     setActive(sessions.data)
-    setHistory(records.data)
     if (!selected && sessions.data[0]) setSelected(sessions.data[0])
   }
 
   useEffect(() => {
     load().catch(cause => setError(cause instanceof Error ? cause.message : 'Gagal memuat absensi.'))
   }, [])
+
+  useEffect(() => {
+    let activeRequest = true
+    const params = new URLSearchParams()
+    if (historyFromDate) params.set('from_date', historyFromDate)
+    if (historyToDate) params.set('to_date', historyToDate)
+    setHistoryLoading(true)
+    apiRequest<Data<AttendanceRecord[]>>(`/student/attendance/history${params.size ? `?${params}` : ''}`)
+      .then(records => {
+        if (activeRequest) setHistory(records.data)
+      })
+      .catch(cause => {
+        if (activeRequest) setError(cause instanceof Error ? cause.message : 'Gagal memuat riwayat absensi.')
+      })
+      .finally(() => {
+        if (activeRequest) setHistoryLoading(false)
+      })
+    return () => {
+      activeRequest = false
+    }
+  }, [historyFromDate, historyToDate])
 
   async function checkIn() {
     if (!selected) return
@@ -94,17 +115,59 @@ export default function StudentAttendance() {
               <Card className="h-full p-5">
                 <div className="flex items-start justify-between"><div className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-blue-700"><Clock3 size={18} /></div>{session.my_record && <span className="rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700">{session.my_record.status.toUpperCase()}</span>}</div>
                 <h3 className="mt-4 font-semibold">{session.title}</h3>
-                <p className="mt-1 text-xs text-slate-500">Tutup {new Date(session.closes_at).toLocaleTimeString('id-ID')}</p>
+                <p className="mt-1 text-xs text-slate-500">Tutup {formatTime24(session.closes_at)}</p>
                 <div className="mt-4 flex flex-wrap gap-1.5 text-[10px] font-semibold text-slate-500">{session.require_dynamic_qr && <span className="rounded-md bg-slate-100 px-2 py-1">QR</span>}{session.require_selfie && <span className="rounded-md bg-slate-100 px-2 py-1">SELFIE</span>}</div>
               </Card>
             </button>,
           )}</div>}
-        <div>
-          <h3 className="mb-3 font-semibold">Riwayat kehadiran</h3>
-          <Card className="overflow-hidden p-0">{history.length
-            ? history.map(record => <div key={record.id} className="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-4 last:border-0"><div><b className="text-sm">{record.session?.title}</b><p className="mt-1 text-xs text-slate-500">{record.session?.classroom?.title} • {record.checked_in_at ? new Date(record.checked_in_at).toLocaleString('id-ID') : '-'}</p></div><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${record.status === 'present' ? 'bg-emerald-50 text-emerald-700' : record.status === 'late' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>{attendanceStatus(record.status)}</span></div>)
-            : <div className="p-8 text-center text-sm text-slate-500">Belum ada riwayat.</div>}</Card>
-        </div>
+        <Card className="flex h-[min(55vh,560px)] min-h-[280px] flex-col overflow-hidden border border-slate-200 bg-white p-0 shadow-xs">
+          <div className="shrink-0 border-b border-slate-100 px-5 py-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h3 className="font-semibold">Riwayat kehadiran</h3>
+                <p className="mt-1 text-xs text-slate-500">{history.length} catatan</p>
+              </div>
+              {(historyFromDate || historyToDate) && <button
+                type="button"
+                onClick={() => { setHistoryFromDate(''); setHistoryToDate('') }}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:text-blue-900"
+              ><X size={14} />Reset</button>}
+            </div>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+                <CalendarDays size={14} className="shrink-0 text-slate-400" />
+                <span className="w-10 shrink-0">Dari</span>
+                <input
+                  type="date"
+                  value={historyFromDate}
+                  max={historyToDate || undefined}
+                  onChange={event => setHistoryFromDate(event.target.value)}
+                  aria-label="Tanggal awal riwayat absensi"
+                  className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 text-xs"
+                />
+              </label>
+              <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+                <CalendarDays size={14} className="shrink-0 text-slate-400" />
+                <span className="w-10 shrink-0">Sampai</span>
+                <input
+                  type="date"
+                  value={historyToDate}
+                  min={historyFromDate || undefined}
+                  onChange={event => setHistoryToDate(event.target.value)}
+                  aria-label="Tanggal akhir riwayat absensi"
+                  className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 text-xs"
+                />
+              </label>
+            </div>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-label="Daftar riwayat kehadiran">
+            {historyLoading
+              ? <div className="p-8 text-center text-sm text-slate-400">Memuat riwayat absensi...</div>
+              : history.length
+                ? history.map(record => <div key={record.id} className="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-4 last:border-0"><div className="min-w-0"><b className="block truncate text-sm">{record.session?.title}</b><p className="mt-1 text-xs text-slate-500">{record.session?.classroom?.title} • {record.checked_in_at ? formatDateTime24(record.checked_in_at) : '-'}</p></div><span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-bold ${record.status === 'present' ? 'bg-emerald-50 text-emerald-700' : record.status === 'late' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>{attendanceStatus(record.status)}</span></div>)
+                : <div className="p-8 text-center text-sm text-slate-500">{historyFromDate || historyToDate ? 'Tidak ada riwayat pada rentang tanggal ini.' : 'Belum ada riwayat.'}</div>}
+          </div>
+        </Card>
       </div>
       <div>{selected && <Card className="sticky top-28 p-5">
         <p className="text-xs font-bold uppercase tracking-[.14em] text-slate-400">Check-in</p>

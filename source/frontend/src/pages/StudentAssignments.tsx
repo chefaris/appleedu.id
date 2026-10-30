@@ -5,6 +5,7 @@ import AppShell from '@/components/layout/AppShell'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Badge, Button, Card } from '@/components/ui'
 import { assignmentApi, type Assignment } from '@/features/assignment/api'
+import { formatDateTime24 } from '@/lib/time'
 
 type AssignmentStatus = 'pending' | 'overdue' | 'submitted' | 'late' | 'returned' | 'graded'
 type Filter = 'all' | 'pending' | 'submitted' | 'returned'
@@ -147,5 +148,5 @@ function statusTone(status: AssignmentStatus): 'blue' | 'green' | 'amber' | 'red
 }
 
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+  return formatDateTime24(value)
 }

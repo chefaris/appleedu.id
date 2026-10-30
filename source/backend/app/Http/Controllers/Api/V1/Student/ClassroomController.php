@@ -13,10 +13,15 @@ class ClassroomController extends Controller
 {
     private function enrolledClassGroupIds(Request $request)
     {
-        return ClassEnrollment::query()
+        $query = ClassEnrollment::query()
             ->where('student_id', $request->user()->id)
-            ->where('status', 'active')
-            ->pluck('class_group_id');
+            ->where('status', 'active');
+
+        if (! $request->boolean('all_years')) {
+            $query->whereHas('classGroup.academicYear', fn ($q) => $q->where('is_active', true));
+        }
+
+        return $query->pluck('class_group_id');
     }
 
     private function accessible(Request $request)
@@ -57,7 +62,18 @@ class ClassroomController extends Controller
             $classroom->setAttribute('progress_percent', (int) round(($completed / $total) * 100));
         });
 
-        return response()->json(['data' => $items]);
+        $activeYear = \App\Models\AcademicYear::where('school_id', $request->user()->school_id)
+            ->where('is_active', true)->first(['id', 'name']);
+        $activeSemester = \App\Models\Semester::where('school_id', $request->user()->school_id)
+            ->where('is_active', true)->first(['id', 'name', 'number']);
+
+        return response()->json([
+            'data' => $items,
+            'meta' => [
+                'active_academic_year' => $activeYear,
+                'active_semester' => $activeSemester,
+            ]
+        ]);
     }
 
     public function show(Request $request, int $id): JsonResponse

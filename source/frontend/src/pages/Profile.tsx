@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { KeyRound, LogOut, Save, ShieldCheck } from 'lucide-react'
+import { KeyRound, LogOut, MessageCircle, Phone, Save, ShieldCheck } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import AppShell from '@/components/layout/AppShell'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -18,6 +18,7 @@ export default function Profile() {
   const [error, setError] = useState('')
   const [name, setName] = useState(user?.name ?? '')
   const [email, setEmail] = useState(user?.email ?? '')
+  const [phone, setPhone] = useState(user?.phone ?? '')
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [passwordConfirmation, setPasswordConfirmation] = useState('')
@@ -31,7 +32,8 @@ export default function Profile() {
     if (!user) return
     setName(user.name)
     setEmail(user.email)
-  }, [user?.name, user?.email])
+    setPhone(user.phone ?? '')
+  }, [user?.name, user?.email, user?.phone])
 
   useEffect(() => {
     if (!isStudent) return
@@ -80,10 +82,11 @@ export default function Profile() {
       const payload: {
         name: string
         email: string
+        phone?: string
         current_password?: string
         password?: string
         password_confirmation?: string
-      } = { name: name.trim(), email: email.trim() }
+      } = { name: name.trim(), email: email.trim(), phone: phone.trim() }
       if (newPassword) {
         payload.current_password = currentPassword
         payload.password = newPassword
@@ -92,6 +95,7 @@ export default function Profile() {
       const updatedUser = await updateProfile(payload)
       setName(updatedUser.name)
       setEmail(updatedUser.email)
+      setPhone(updatedUser.phone ?? '')
       setCurrentPassword('')
       setNewPassword('')
       setPasswordConfirmation('')
@@ -116,6 +120,20 @@ export default function Profile() {
           <h2 className="mt-4 text-xl font-semibold">{user.name}</h2>
           <p className="mt-1 text-xs text-slate-500">{user.subtitle}</p>
           <p className="mt-1 text-[11px] text-slate-400">{user.email}</p>
+          {user.phone ? (
+            <a
+              href={user.whatsapp_url ?? `https://wa.me/${user.phone.replace(/[^0-9]/g, '').replace(/^0/, '62')}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+              title="Hubungi via WhatsApp"
+            >
+              <MessageCircle size={13} className="text-emerald-600" />
+              <span>{user.phone}</span>
+            </a>
+          ) : (
+            <p className="mt-1 text-[11px] text-slate-400">Belum ada nomor WhatsApp</p>
+          )}
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             <Badge tone="green">Akun aktif</Badge>
             <Badge>{roleLabel}</Badge>
@@ -151,6 +169,34 @@ export default function Profile() {
           <form onSubmit={event => void saveProfile(event)} className="mt-5 space-y-4">
             <label className="block"><span className="mb-2 block text-xs font-semibold text-slate-700">Nama lengkap</span><Input value={name} onChange={event => setName(event.target.value)} autoComplete="name" maxLength={150} required /></label>
             <label className="block"><span className="mb-2 block text-xs font-semibold text-slate-700">Email</span><Input type="email" value={email} onChange={event => setEmail(event.target.value)} autoComplete="email" maxLength={255} required /></label>
+            <label className="block">
+              <span className="mb-2 block text-xs font-semibold text-slate-700">Nomor HP / WhatsApp Aktif</span>
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <Phone size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <Input
+                    type="tel"
+                    value={phone}
+                    onChange={event => setPhone(event.target.value)}
+                    placeholder="Contoh: 081234567890"
+                    maxLength={30}
+                    className="pl-9"
+                  />
+                </div>
+                {user.phone && (
+                  <a
+                    href={user.whatsapp_url ?? `https://wa.me/${user.phone.replace(/[^0-9]/g, '').replace(/^0/, '62')}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                    title="Uji chat WhatsApp"
+                  >
+                    <MessageCircle size={15} /> WhatsApp
+                  </a>
+                )}
+              </div>
+              <span className="mt-1 block text-[11px] text-slate-400">Nomor HP ini aktif untuk komunikasi sekolah dan dapat langsung dihubungi melalui tautan WhatsApp.</span>
+            </label>
             <div className="border-t border-slate-100 pt-4">
               <p className="flex items-center gap-2 text-sm font-semibold text-slate-800"><KeyRound size={15} />Ubah password (opsional)</p>
               <p className="mt-1 text-xs leading-5 text-slate-500">Masukkan password saat ini dan password baru minimal 10 karakter.</p>

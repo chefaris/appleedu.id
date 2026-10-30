@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Panduan &amp; Rules Guru appleEdu</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+
+    @page {
+      size: A4;
+      margin: 15mm 14mm 15mm 14mm;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: #1e293b;
+      background: #ffffff;
+      line-height: 1.5;
+      font-size: 13px;
+    }
+
+    .container {
+      max-width: 100%;
+      margin: 0 auto;
+    }
+
+    /* Header Card */
+    .header-card {
+      background: linear-gradient(135deg, #0f172a 0%, #065f46 50%, #047857 100%);
+      border-radius: 14px;
+      padding: 24px 28px;
+      color: #ffffff;
+      margin-bottom: 20px;
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.12);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .header-card::after {
+      content: "";
+      position: absolute;
+      top: -30px;
+      right: -30px;
+      width: 160px;
+      height: 160px;
+      background: radial-gradient(circle, rgba(16, 185, 129, 0.3) 0%, transparent 70%);
+      border-radius: 50%;
+    }
+
+    .brand-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      padding: 3px 10px;
+      border-radius: 9999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+      color: #a7f3d0;
+    }
+
+    .doc-title {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      line-height: 1.25;
+      margin-bottom: 6px;
+    }
+
+    .doc-subtitle {
+      font-size: 12.5px;
+      color: #e2e8f0;
+      max-width: 88%;
+      font-weight: 400;
+      line-height: 1.45;
+    }
+
+    .meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.15);
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+
+    .meta-item strong {
+      color: #f8fafc;
+      font-weight: 600;
+    }
+
+    /* Section Headings */
+    .section-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 18px 0 10px 0;
+      padding-bottom: 5px;
+      border-bottom: 2px solid #e2e8f0;
+      page-break-after: avoid;
+      break-after: avoid;
+    }
+
+    .number-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      background: #059669;
+      color: white;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    /* Grid & Cards */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 12px 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    .card-highlight {
+      border-left: 4px solid #059669;
+      background: #f8fafc;
+    }
+
+    .card-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #1e293b;
+      margin-bottom: 3px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .card-desc {
+      font-size: 11.5px;
+      color: #64748b;
+      line-height: 1.45;
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      overflow: hidden;
+      margin: 10px 0 14px 0;
+      font-size: 11.5px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    th {
+      background: #f1f5f9;
+      color: #334155;
+      font-weight: 700;
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid #cbd5e1;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #f1f5f9;
+      color: #334155;
+      vertical-align: top;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 10.5px;
+      font-weight: 600;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .badge-green { background: #dcfce7; color: #15803d; }
+    .badge-blue { background: #e0f2fe; color: #0369a1; }
+    .badge-amber { background: #fef3c7; color: #b45309; }
+    .badge-red { background: #fee2e2; color: #b91c1c; }
+    .badge-purple { background: #f3e8ff; color: #6b21a8; }
+    .badge-gray { background: #f1f5f9; color: #475569; }
+
+    /* Alert Boxes */
+    .alert-box {
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin: 10px 0;
+      font-size: 11.5px;
+      line-height: 1.45;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    .alert-danger {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #991b1b;
+    }
+
+    .alert-info {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      color: #166534;
+    }
+
+    .alert-warning {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #92400e;
+    }
+
+    .alert-box strong {
+      font-weight: 700;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .page-break {
+      page-break-before: always;
+      break-before: page;
+    }
+
+    /* Footer */
+    .doc-footer {
+      margin-top: 18px;
+      padding-top: 10px;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10.5px;
+      color: #94a3b8;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    
+    <!-- HEADER CARD -->
+    <div class="header-card">
+      <div class="brand-pill">appleEdu Digital LMS &bull; Teacher Portal</div>
+      <h1 class="doc-title">Panduan Tata Kelola &amp; Rules Guru</h1>
+      <p class="doc-subtitle">
+        Pedoman operasional lengkap bagi Pendidik: manajemen kelas digital, penyusunan materi pembelajaran, pemberian tugas, ujian CBT &amp; bank soal, penilaian rapor (gradebook), dan presensi harian.
+      </p>
+      <div class="meta-bar">
+        <div class="meta-item">Versi Sistem: <strong>v1.0 Stable</strong></div>
+        <div class="meta-item">Tingkat Hak Akses: <strong>Pendidik / Guru Mata Pelajaran</strong></div>
+        <div class="meta-item">Target Pengguna: <strong>Guru &bull; Wali Kelas &bull; Penguji CBT</strong></div>
+        <div class="meta-item">Status Dokumen: <strong>Resmi &bull; Berlaku</strong></div>
+      </div>
+    </div>
+
+    <!-- BAGIAN 1: KEDUDUKAN & WEWENANG GURU -->
+    <div class="section-title">
+      <span class="number-badge">1</span>
+      Kedudukan &amp; Peran Guru dalam Ekosistem appleEdu
+    </div>
+    <p style="font-size: 12px; color: #475569; margin-bottom: 8px;">
+      Di dalam platform appleEdu, <strong>Guru</strong> bertindak sebagai <em>Content Creator, Instructional Facilitator,</em> dan <em>Evaluator</em> utama kegiatan belajar mengajar. Guru berkuasa penuh atas konten kelas digital yang diampu sesuai surat tugas mengajar (SK Penugasan) dari pihak sekolah.
+    </p>
+
+    <div class="grid-2">
+      <div class="card card-highlight">
+        <div class="card-title">
+          <span class="badge badge-green">GURU</span> Pemilik Ruang Kelas Digital
+        </div>
+        <div class="card-desc">
+          Mengontrol seluruh alur materi silabus per pertemuan, tugas mandiri/kelompok, kuis evaluasi, absensi per sesi tatap muka/daring, serta rekapitulasi nilai kompetensi siswa.
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span class="badge badge-blue">INTERAKSI</span> Siswa &amp; Rekan Guru
+        </div>
+        <div class="card-desc">
+          Memberikan umpan balik (feedback) atas hasil kerja siswa, mengembalikan tugas untuk revisi, mempublikasikan pengumuman penting kelas, serta berkolaborasi dengan wali kelas dalam memantau absensi.
+        </div>
+      </div>
+    </div>
+
+    <!-- BAGIAN 2: 5 PILAR FUNGSI GURU -->
+    <div class="section-title">
+      <span class="number-badge">2</span>
+      Lima Pilar Fungsi Utama Guru
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">1. Desain Materi &amp; Silabus Interaktif</div>
+        <div class="card-desc">
+          Menyusun bab/pertemuan (Course Sections), mengunggah modul bahan ajar berupa dokumen (PDF/Word), presentasi, video streaming (YouTube/Drive), dan instruksi belajar mandiri yang terstruktur.
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">2. Manajemen Tugas &amp; Koreksi Berkas</div>
+        <div class="card-desc">
+          Membuat penugasan berbatas waktu (due date), melampirkan berkas panduan, memeriksa berkas jawaban yang dikirimkan siswa, memberikan nilai berbasis angka/rubrik, dan menyertakan catatan evaluasi edukatif.
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">3. Penyelenggaraan Kuis &amp; Ujian CBT</div>
+        <div class="card-desc">
+          Membangun bank soal (Pilihan Ganda &amp; Esai), mengatur timer ujian, mengaktifkan fitur anti-curang (acak soal dan acak opsi jawaban), serta melakukan koreksi jawaban esai secara akurat.
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">4. Pengelolaan Buku Nilai (Gradebook)</div>
+        <div class="card-desc">
+          Menentukan bobot persentase nilai (Tugas Harian, Kuis, UTS, UAS), menghitung nilai rata-rata otomatis, dan memantau siswa yang nilainya masih di bawah Kriteria Ketuntasan Minimal (KKM).
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom: 10px;">
+      <div class="card-title">5. Pencatatan Presensi &amp; Jurnal Pengajaran</div>
+      <div class="card-desc">
+        Mengisi daftar hadir peserta didik pada setiap sesi tatap muka (Hadir, Sakit, Izin, Alpa), serta menuliskan jurnal ringkasan topik materi yang telah diajarkan untuk pertanggungjawaban kurikulum sekolah.
+      </div>
+    </div>
+
+    <!-- HALAMAN BARU UNTUK TABEL MENU & RULES -->
+    <div class="page-break"></div>
+
+    <!-- BAGIAN 3: MATRIKS MENU & OPERASIONAL GURU -->
+    <div class="section-title">
+      <span class="number-badge">3</span>
+      Matriks Menu &amp; Tugas Operasional Guru
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 20%;">Menu Portal</th>
+          <th style="width: 40%;">Fungsi &amp; Ruang Lingkup Kerja</th>
+          <th style="width: 40%;">Tugas / Standard Operating Procedure (SOP)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Dashboard Guru</strong><br><span class="badge badge-gray">Overview</span></td>
+          <td>Ringkasan statistik: total kelas yang diampu, jumlah materi tayang, jumlah tugas belum dinilai, dan kuis menunggu koreksi esai.</td>
+          <td>Pemeriksaan harian untuk memprioritaskan tugas dan jawaban ujian siswa yang membutuhkan penilaian segera.</td>
+        </tr>
+        <tr>
+          <td><strong>Kelas Digital</strong><br><span class="badge badge-green">Classrooms</span></td>
+          <td>Builder ruang kelas: penyusunan topik silabus, unggah bahan ajar (PDF, Video, Tautan), dan pengaturan visibilitas (Draft/Published).</td>
+          <td>Menyusun modul materi minimal 1 hari sebelum jadwal KBM dan mengubah status kelas menjadi <em>Published</em> agar dapat diakses siswa.</td>
+        </tr>
+        <tr>
+          <td><strong>Tugas Siswa</strong><br><span class="badge badge-blue">Assignments</span></td>
+          <td>Pembuatan tugas baru, pengaturan tanggal batas waktu (deadline), penentuan bobot penilaian, dan monitoring progres pengumpulan.</td>
+          <td>Memeriksa file submission siswa, memasukkan nilai (skala 0-100), memberikan catatan revisi jika tugas belum memenuhi kriteria.</td>
+        </tr>
+        <tr>
+          <td><strong>Kuis &amp; CBT</strong><br><span class="badge badge-purple">Online Quizzes</span></td>
+          <td>Pembuatan bank soal, pengaturan jadwal buka/tutup ujian, batas durasi pengerjaan (menit), dan review hasil attempt siswa.</td>
+          <td>Membuat kunci jawaban akurat pada soal pilihan ganda (auto-graded) dan memeriksa manual jawaban esai sebelum nilai akhir dipublikasikan.</td>
+        </tr>
+        <tr>
+          <td><strong>Buku Nilai</strong><br><span class="badge badge-amber">Gradebook</span></td>
+          <td>Matriks rekapitulasi nilai seluruh siswa di kelas per komponen penilaian (tugas, ulangan, UTS, UAS).</td>
+          <td>Meninjau ketuntasan belajar di tengah dan akhir semester, mengidentifikasi siswa yang perlu remedial, dan ekspor nilai ke format Excel.</td>
+        </tr>
+        <tr>
+          <td><strong>Presensi / Absensi</strong><br><span class="badge badge-red">Attendance</span></td>
+          <td>Pencatatan status kehadiran siswa per pertemuan jam pelajaran beserta catatan jurnal guru.</td>
+          <td>Mencatat kehadiran tepat saat jam pelajaran dimulai agar wali kelas dan orang tua memperoleh informasi presensi terkini.</td>
+        </tr>
+        <tr>
+          <td><strong>Kalender &amp; Agenda</strong><br><span class="badge badge-gray">Calendar</span></td>
+          <td>Jadwal pengajaran mingguan, jadwal deadline tugas, dan batas akhir pengerjaan kuis sekolah.</td>
+          <td>Memastikan tidak ada tumpang tindih jadwal ujian harian dengan guru mata pelajaran lain pada rombel yang sama.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- BAGIAN 4: RULES & BATASAN SISTEM GURU -->
+    <div class="section-title">
+      <span class="number-badge">4</span>
+      Rules &amp; Batasan Sistem Guru (System Boundary Rules)
+    </div>
+
+    <div class="alert-box alert-danger">
+      <strong>Rule 1: Batas Otoritas Penugasan Mengajar (Teaching Assignment Boundary)</strong>
+      Guru hanya memiliki akses pengelolaan pada rombel kelas dan mata pelajaran yang telah ditugaskan secara resmi oleh Admin Sekolah. Guru tidak dapat mengakses, menyunting, atau menilai kelas milik guru lain. Jika kelas yang Anda ampu belum muncul di daftar, hubungi Admin Sekolah untuk penautan rombel.
+    </div>
+
+    <div class="alert-box alert-warning">
+      <strong>Rule 2: Aturan Publikasi &amp; Siklus Hidup Konten (Draft vs Published)</strong>
+      Materi dan penugasan yang masih berstatus <code>Draft</code> tidak akan terlihat oleh siswa. Guru wajib mengubah status ke <code>Published</code> agar materi tayang pada beranda siswa. Sebaliknya, materi yang masih dalam proses perbaikan sebaiknya tetap disimpan sebagai Draft.
+    </div>
+
+    <div class="alert-box alert-info">
+      <strong>Rule 3: Integritas Ujian Online (CBT Rules &amp; Anti-Cheating)</strong>
+      Sistem appleEdu menerapkan aturan ketat pada saat ujian berlangsung:
+      <ul style="margin-left: 16px; margin-top: 4px;">
+        <li><strong>Timer Otomatis:</strong> Saat siswa memulai kuis, timer berjalan secara real-time. Jika waktu habis, jawaban siswa otomatis tersimpan dan dikirimkan oleh sistem.</li>
+        <li><strong>Acak Soal &amp; Opsi:</strong> Guru disarankan mengaktifkan <em>Shuffle Questions</em> dan <em>Shuffle Options</em> untuk meminimalkan peluang bertukar jawaban antar siswa di kelas.</li>
+        <li><strong>Koreksi Esai Manual:</strong> Nilai kuis yang memuat soal esai tidak akan final sebelum Guru menyelesaikan peninjauan dan memberikan skor pada tab <em>Review Attempts</em>.</li>
+        <li><strong>Batas Percobaan:</strong> Siswa hanya dapat mengerjakan 1 kali (Single Attempt) kecuali jika Guru mengizinkan pengerjaan ulang (remedial).</li>
+      </ul>
+    </div>
+
+    <div class="alert-box alert-warning">
+      <strong>Rule 4: Validasi Buku Nilai (Gradebook Locking)</strong>
+      Nilai yang telah direkap pada Buku Nilai bersifat final setelah semester dinyatakan ditutup oleh Admin Sekolah. Pastikan seluruh nilai remedial dan perbaikan telah dimasukkan sebelum periode penutupan semester tiba.
+    </div>
+
+    <!-- FOOTER -->
+    <div class="doc-footer">
+      <div>Dokumen Resmi appleEdu V1.0 Stable &bull; Hak Cipta Dilindungi</div>
+      <div>Dicetak otomatis melalui Portal Guru &bull; Halaman 2 dari 2</div>
+    </div>
+
+  </div>
+</body>
+</html>
+

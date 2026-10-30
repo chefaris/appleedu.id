@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Panduan & Rules Superadmin appleEdu</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+
+    @page {
+      size: A4;
+      margin: 16mm 14mm 16mm 14mm;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: #1e293b;
+      background: #ffffff;
+      line-height: 1.55;
+      font-size: 13.5px;
+    }
+
+    .container {
+      max-width: 100%;
+      margin: 0 auto;
+    }
+
+    /* Header Banner */
+    .header-card {
+      background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #1e3a8a 100%);
+      border-radius: 16px;
+      padding: 28px 32px;
+      color: #ffffff;
+      margin-bottom: 24px;
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.15);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .header-card::after {
+      content: "";
+      position: absolute;
+      top: -40px;
+      right: -40px;
+      width: 180px;
+      height: 180px;
+      background: radial-gradient(circle, rgba(59, 130, 246, 0.25) 0%, transparent 70%);
+      border-radius: 50%;
+    }
+
+    .brand-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 4px 12px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+      color: #93c5fd;
+    }
+
+    .doc-title {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      line-height: 1.25;
+      margin-bottom: 8px;
+    }
+
+    .doc-subtitle {
+      font-size: 13px;
+      color: #cbd5e1;
+      max-width: 85%;
+      font-weight: 400;
+      line-height: 1.5;
+    }
+
+    .meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.15);
+      font-size: 11.5px;
+      color: #94a3b8;
+    }
+
+    .meta-item strong {
+      color: #f8fafc;
+      font-weight: 600;
+    }
+
+    /* Section Headings */
+    .section-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 22px 0 12px 0;
+      padding-bottom: 6px;
+      border-bottom: 2px solid #e2e8f0;
+      page-break-after: avoid;
+      break-after: avoid;
+    }
+
+    .section-title span.number-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      background: #2563eb;
+      color: white;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    /* Grid & Cards */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    .card-highlight {
+      border-left: 4px solid #2563eb;
+      background: #f8fafc;
+    }
+
+    .card-warning {
+      border-left: 4px solid #f59e0b;
+      background: #fffbeb;
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #1e293b;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .card-desc {
+      font-size: 12px;
+      color: #64748b;
+      line-height: 1.45;
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      overflow: hidden;
+      margin: 12px 0 18px 0;
+      font-size: 12px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    th {
+      background: #f1f5f9;
+      color: #334155;
+      font-weight: 700;
+      text-align: left;
+      padding: 9px 12px;
+      border-bottom: 1px solid #cbd5e1;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    td {
+      padding: 9px 12px;
+      border-bottom: 1px solid #f1f5f9;
+      color: #334155;
+      vertical-align: top;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .badge-blue { background: #dbeafe; color: #1e40af; }
+    .badge-green { background: #dcfce7; color: #15803d; }
+    .badge-amber { background: #fef3c7; color: #b45309; }
+    .badge-red { background: #fee2e2; color: #b91c1c; }
+    .badge-purple { background: #f3e8ff; color: #6b21a8; }
+    .badge-gray { background: #f1f5f9; color: #475569; }
+
+    /* Alert Boxes */
+    .alert-box {
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin: 14px 0;
+      font-size: 12px;
+      line-height: 1.5;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    .alert-danger {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #991b1b;
+    }
+
+    .alert-info {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+    }
+
+    .alert-warning {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #92400e;
+    }
+
+    .alert-box strong {
+      font-weight: 700;
+      display: block;
+      margin-bottom: 3px;
+    }
+
+    /* List items */
+    ul {
+      margin-left: 18px;
+      margin-top: 6px;
+      margin-bottom: 8px;
+    }
+
+    li {
+      margin-bottom: 4px;
+      font-size: 12.5px;
+      color: #475569;
+    }
+
+    li strong {
+      color: #1e293b;
+    }
+
+    .page-break {
+      page-break-before: always;
+      break-before: page;
+    }
+
+    /* Footer */
+    .doc-footer {
+      margin-top: 24px;
+      padding-top: 12px;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: #94a3b8;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    
+    <!-- HEADER CARD -->
+    <div class="header-card">
+      <div class="brand-pill">appleEdu Platform &bull; SaaS Control Plane</div>
+      <h1 class="doc-title">Panduan Resmi &amp; Tata Kelola Superadmin</h1>
+      <p class="doc-subtitle">
+        Dokumen acuan standar tata kelola platform, batasan sistem (rules), pembagian fungsi, dan tugas operasional Superadmin multi-tenant.
+      </p>
+      <div class="meta-bar">
+        <div class="meta-item">Versi Sistem: <strong>v1.0 Stable</strong></div>
+        <div class="meta-item">Tingkat Hak Akses: <strong>Central Superadmin (Root)</strong></div>
+        <div class="meta-item">Target Implementasi: <strong>Multi-Tenant SaaS</strong></div>
+        <div class="meta-item">Status Dokumen: <strong>Resmi &bull; Berlaku</strong></div>
+      </div>
+    </div>
+
+    <!-- BAGIAN 1: KEDUDUKAN & PRINSIP DASAR -->
+    <div class="section-title">
+      <span class="number-badge">1</span>
+      Kedudukan &amp; Prinsip Pemisahan Wewenang
+    </div>
+    <p style="font-size: 12.5px; color: #475569; margin-bottom: 10px;">
+      Di dalam arsitektur appleEdu, <strong>Superadmin</strong> memegang peran sebagai <em>Central SaaS Operator</em> (Control Plane). Superadmin memiliki kedudukan yang sepenuhnya terpisah dari <strong>Admin Sekolah</strong> (Tenant Plane).
+    </p>
+
+    <div class="grid-2">
+      <div class="card card-highlight">
+        <div class="card-title">
+          <span class="badge badge-blue">SUPERADMIN</span> Control Plane (Pusat)
+        </div>
+        <div class="card-desc">
+          Mengelola seluruh infrastruktur SaaS: pendaftaran sekolah baru, kuota paket, aktivasi/penangguhan tenant, penerbitan invoice perpanjangan, serta keamanan global platform. <em>Tidak mengelola nilai atau absensi siswa.</em>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span class="badge badge-purple">ADMIN SEKOLAH</span> Tenant Plane (Sekolah)
+        </div>
+        <div class="card-desc">
+          Mengelola operasional harian internal sekolah: manajemen tahun ajaran, pendaftaran guru/siswa, jadwal pelajaran, rombel kelas, materi ajar, dan rekapitulasi nilai rapor pada database mandiri sekolah.
+        </div>
+      </div>
+    </div>
+
+    <!-- BAGIAN 2: 5 PILAR FUNGSI SUPERADMIN -->
+    <div class="section-title">
+      <span class="number-badge">2</span>
+      Lima Pilar Fungsi Utama Superadmin
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">1. Provisioning &amp; Onboarding Otomatis</div>
+        <div class="card-desc">
+          Mendaftarkan tenant sekolah baru, mengalokasikan subdomain khusus (misal: <code>pratama.appleedu.id</code>), membuat basis data mandiri terisolasi, mengeksekusi migrasi skema tabel, dan menginisiasi kredensial admin sekolah awal.
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">2. Manajemen Paket (Subscription Plans)</div>
+        <div class="card-desc">
+          Mendefinisikan paket langganan (Starter, Pro, Enterprise, Custom), menentukan batasan maksimum siswa aktif, kuota penyimpanan file (GB), kuota CBT concurrent (ujian bersamaan), dan aktivasi modul fitur.
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">3. Siklus Hidup &amp; Billing (Lifecycle)</div>
+        <div class="card-desc">
+          Mengontrol siklus operasional sekolah mulai dari masa Trial (14 hari), Aktif, Masa Tenggang (Grace Period), Kedaluwarsa (Expired), hingga Penangguhan/Terminasi jika terjadi wanprestasi kontrak.
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">4. Sistem Invoicing &amp; Tagihan Resmi</div>
+        <div class="card-desc">
+          Menyesuaikan profil penagihan resmi platform (nama entitas, rekening pembayaran bank, narasi pembayaran), serta menerbitkan faktur tagihan resmi perpanjangan paket untuk dikirimkan ke pihak sekolah.
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom: 14px;">
+      <div class="card-title">5. Kontrol Keamanan &amp; Pemulihan Sistem (Disaster Recovery)</div>
+      <div class="card-desc">
+        Menangani force-reset password admin sekolah jika pihak sekolah kehilangan akses utama, melakukan pengulangan otomatis (retry provisioning) jika pembuatan database tenant terkendala, dan menjaga integritas audit log sistem.
+      </div>
+    </div>
+
+    <!-- HALAMAN BARU UNTUK TABEL & RULES -->
+    <div class="page-break"></div>
+
+    <!-- BAGIAN 3: MATRIKS MENU & OPERASIONAL -->
+    <div class="section-title">
+      <span class="number-badge">3</span>
+      Matriks Menu &amp; Tugas Operasional Superadmin
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 22%;">Menu Dashboard</th>
+          <th style="width: 38%;">Fungsi &amp; Ruang Lingkup</th>
+          <th style="width: 40%;">Tugas / SOP Operasional Rutin</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Ringkasan</strong><br><span class="badge badge-gray">Overview</span></td>
+          <td>Dashboard metrik terpadu yang menampilkan total tenant, tenant aktif, estimasi billing tahunan (ARR), dan peringatan kedaluwarsa.</td>
+          <td>Pemeriksaan harian kesehatan platform, evaluasi lonjakan pendaftaran, dan pemantauan sekolah yang membutuhkan tindak lanjut.</td>
+        </tr>
+        <tr>
+          <td><strong>Sekolah &amp; Subdomain</strong><br><span class="badge badge-blue">Schools</span></td>
+          <td>Formulir pendaftaran tenant baru, katalog pencarian sekolah berdasarkan subdomain, kode, nama, atau paket langganan.</td>
+          <td>Melakukan registrasi onboarding sekolah baru, verifikasi subdomain, dan pendistribusian password awal melalui kanal aman.</td>
+        </tr>
+        <tr>
+          <td><strong>Masa Trial</strong><br><span class="badge badge-amber">Trials</span></td>
+          <td>Daftar seluruh tenant yang berstatus uji coba (standar 14 hari semenjak provisioning pertama kali berhasil).</td>
+          <td>Menghubungi penanggung jawab sekolah pada hari ke-7 dan ke-10 trial guna menawarkan upgrade paket resmi sebelum masa uji coba habis.</td>
+        </tr>
+        <tr>
+          <td><strong>Akan Kedaluwarsa</strong><br><span class="badge badge-amber">Expiring</span></td>
+          <td>Filter otomatis sekolah yang masa aktif langganannya akan berakhir dalam kurun waktu 30 hari ke depan.</td>
+          <td>Menerbitkan dan mengirimkan Invoice Renewal kepada kepala sekolah / bendahara sekolah sebelum tanggal jatuh tempo tiba.</td>
+        </tr>
+        <tr>
+          <td><strong>Kedaluwarsa</strong><br><span class="badge badge-red">Expired</span></td>
+          <td>Daftar sekolah yang telah melewati tanggal batas langganan dan periode grace period (masa tenggang).</td>
+          <td>Koordinasi perpanjangan kontrak mendesak atau persiapan pengarsipan/penangguhan akun tenant sesuai kesepakatan tertulis.</td>
+        </tr>
+        <tr>
+          <td><strong>Billing &amp; Keuangan</strong><br><span class="badge badge-green">Billing</span></td>
+          <td>Pengelolaan tanggal mulai/akhir kontrak, grace period, pengubahan paket, dan tombol penerbitan Invoice Resmi PDF/Modal.</td>
+          <td>Mencatat perpanjangan masa aktif setelah pembayaran divalidasi dan mengunduh berkas faktur invoice untuk bukti audit.</td>
+        </tr>
+        <tr>
+          <td><strong>Paket Kustom</strong><br><span class="badge badge-purple">Plans</span></td>
+          <td>Pengaturan katalog paket langganan: batas siswa, kuota disk storage GB, kuota CBT bersamaan, dan harga per tahun (IDR).</td>
+          <td>Menyusun skema paket baru sesuai negosiasi tender atau menonaktifkan paket lama tanpa merusak kontrak tenant aktif.</td>
+        </tr>
+        <tr>
+          <td><strong>Setting Akun &amp; Sistem</strong><br><span class="badge badge-gray">Settings</span></td>
+          <td>Pengaturan kredensial keamanan Superadmin, nama branding platform, dan informasi rekening perbankan pada invoice.</td>
+          <td>Mengubah password superadmin berkala dan memastikan informasi rekening bank penampung tagihan selalu akurat.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- BAGIAN 4: RULES & BATASAN SISTEM -->
+    <div class="section-title">
+      <span class="number-badge">4</span>
+      Rules &amp; Batasan Sistem (System Boundary Rules)
+    </div>
+
+    <div class="alert-box alert-danger">
+      <strong>Rule 1: Pemisahan Domain Akses (Strict Portal Isolation)</strong>
+      Akun Superadmin hanya diizinkan masuk pada domain sentral (contoh: <code>localhost:5173</code> atau <code>admin.appleedu.id</code>). Sistem secara otomatis menolak dan memblokir login Superadmin jika mencoba masuk melalui subdomain sekolah (contoh: <code>pratama.localhost:5173</code>), begitu pula sebaliknya bagi admin sekolah.
+    </div>
+
+    <div class="alert-box alert-warning">
+      <strong>Rule 2: Aturan Siklus Hidup Status Tenant vs Hak Akses</strong>
+      Superadmin wajib memahami dampak langsung dari setiap perubahan status tenant berikut:
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 20%;">Status Tenant</th>
+          <th style="width: 25%;">Kondisi Akses Pengguna</th>
+          <th style="width: 55%;">Dampak Operasional pada Siswa &amp; Guru</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="badge badge-amber">trial</span></td>
+          <td>Akses Penuh (14 Hari)</td>
+          <td>Seluruh fitur aktif untuk evaluasi fitur awal.</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-green">active</span></td>
+          <td>Akses Normal</td>
+          <td>Operasional penuh sesuai limit kuota paket langganan yang dipilih.</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-amber">grace_period</span></td>
+          <td>Akses Berjalan + Peringatan</td>
+          <td>Sekolah masih dapat menginput nilai dan ujian, tetapi banner kuning tampil di header mendesak pembayaran tagihan.</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-red">expired</span></td>
+          <td>Hanya Baca (Read-Only)</td>
+          <td>Guru &amp; siswa dapat membaca data lama, tetapi pembuatan tugas, input nilai baru, dan <strong>ujian CBT baru diblokir total</strong>.</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-red">suspended</span> / <span class="badge badge-red">terminated</span></td>
+          <td>Akses Diblokir Total</td>
+          <td>Seluruh login guru, siswa, dan admin sekolah ditolak. Halaman menampilkan layar penangguhan layanan.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="alert-box alert-info">
+      <strong>Rule 3: Kebijakan Keamanan Kredensial &amp; Enkripsi Kata Sandi</strong>
+      Password admin sekolah yang diinput saat registrasi langsung dienkripsi searah menggunakan algoritma <em>Bcrypt</em> standar industri. Sistem tidak pernah menyimpan password dalam teks terbuka dan Superadmin tidak dapat melihat password tersebut kembali. Jika sekolah lupa, Superadmin hanya berhak mereset password baru melalui tombol resmi <code>Reset Password Admin</code>.
+    </div>
+
+    <!-- FOOTER -->
+    <div class="doc-footer">
+      <div>Dokumen Resmi appleEdu V1.0 Stable &bull; Hak Cipta Dilindungi</div>
+      <div>Dicetak otomatis melalui Control Plane &bull; Halaman 2 dari 2</div>
+    </div>
+
+  </div>
+</body>
+</html>
+
