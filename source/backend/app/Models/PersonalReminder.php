@@ -18,11 +18,15 @@ class PersonalReminder extends Model
         'reminder_time',
         'color',
         'is_completed',
+        'is_global',
+        'audience',
+        'creator_role',
     ];
 
     protected $casts = [
         'reminder_date' => 'date:Y-m-d',
         'is_completed' => 'boolean',
+        'is_global' => 'boolean',
     ];
 
     public function user(): BelongsTo

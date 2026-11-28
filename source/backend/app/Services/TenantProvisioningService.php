@@ -37,7 +37,6 @@ class TenantProvisioningService
                     'features' => ['attendance', 'courses', 'gradebook', 'quizzes'],
                     'initial_admin' => [
                         'name' => $attributes['admin_name'],
-                        'username' => mb_strtolower($attributes['admin_username'] ?? Str::before($attributes['admin_email'], '@')),
                         'email' => mb_strtolower($attributes['admin_email']),
                     ],
                 ],
@@ -80,8 +79,6 @@ class TenantProvisioningService
     {
         $attributes['admin_name'] ??= data_get($tenant->settings, 'initial_admin.name');
         $attributes['admin_email'] ??= data_get($tenant->settings, 'initial_admin.email');
-        $attributes['admin_username'] ??= data_get($tenant->settings, 'initial_admin.username')
-            ?: mb_strtolower(Str::before($attributes['admin_email'] ?? '', '@'));
         if (! $attributes['admin_name'] || ! $attributes['admin_email']) {
             throw new RuntimeException('Initial school administrator details are missing.');
         }
@@ -122,7 +119,7 @@ class TenantProvisioningService
                 throw new RuntimeException('Tenant seeding failed: '.trim(Artisan::output()));
             }
 
-            $initialPassword = $attributes['admin_password'] ?? Str::random(24);
+            $initialPassword = Str::random(24);
             $tenant->run(function () use ($tenant, $attributes, $initialPassword) {
                 $schoolId = DB::table('schools')->where('code', $tenant->school_code)->value('id');
                 if (! $schoolId) {
@@ -134,8 +131,7 @@ class TenantProvisioningService
                     [
                         'school_id' => $schoolId,
                         'name' => $attributes['admin_name'],
-                        'username' => mb_strtolower($attributes['admin_username']),
-                        'phone' => $attributes['admin_phone'] ?? null,
+                        'username' => mb_strtolower(Str::before($attributes['admin_email'], '@')),
                         'password' => $initialPassword,
                         'role' => 'admin',
                         'status' => 'active',
@@ -153,7 +149,6 @@ class TenantProvisioningService
                 'tenant' => $tenant->refresh(),
                 'domain' => $tenant->domains()->where('is_primary', true)->firstOrFail(),
                 'initial_password' => $initialPassword,
-                'admin_username' => mb_strtolower($attributes['admin_username']),
                 'admin_email' => mb_strtolower($attributes['admin_email']),
             ];
         } catch (Throwable $exception) {

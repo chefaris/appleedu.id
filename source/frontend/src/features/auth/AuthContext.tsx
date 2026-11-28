@@ -15,7 +15,7 @@ type AuthContextValue = {
   updateProfile: (payload: {
     name: string
     email: string
-    phone?: string
+    avatar_url?: string | null
     current_password?: string
     password?: string
     password_confirmation?: string
@@ -66,7 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function updateProfile(payload: {
     name: string
     email: string
-    phone?: string
+    avatar_url?: string | null
     current_password?: string
     password?: string
     password_confirmation?: string

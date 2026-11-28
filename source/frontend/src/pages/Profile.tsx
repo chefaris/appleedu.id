@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { KeyRound, LogOut, MessageCircle, Phone, Save, ShieldCheck } from 'lucide-react'
+import { KeyRound, LogOut, Save, ShieldCheck } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import AppShell from '@/components/layout/AppShell'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -8,6 +8,8 @@ import { useAuth } from '@/features/auth/AuthContext'
 import { ROLE_LABEL } from '@/features/auth/config'
 import { classroomApi, type Classroom } from '@/features/classroom/api'
 import { gradeApi, type StudentGradeSummary } from '@/features/grades/api'
+import { PhotoUploadInput } from '@/components/shared/PhotoUploadInput'
+import { WhatsAppGatewaySettingsCard } from '@/features/whatsapp/WhatsAppGatewaySettingsCard'
 
 export default function Profile() {
   const { user, logout, updateProfile } = useAuth()
@@ -18,7 +20,7 @@ export default function Profile() {
   const [error, setError] = useState('')
   const [name, setName] = useState(user?.name ?? '')
   const [email, setEmail] = useState(user?.email ?? '')
-  const [phone, setPhone] = useState(user?.phone ?? '')
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(user?.avatar_url ?? null)
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [passwordConfirmation, setPasswordConfirmation] = useState('')
@@ -32,8 +34,8 @@ export default function Profile() {
     if (!user) return
     setName(user.name)
     setEmail(user.email)
-    setPhone(user.phone ?? '')
-  }, [user?.name, user?.email, user?.phone])
+    setAvatarUrl(user.avatar_url ?? null)
+  }, [user?.name, user?.email, user?.avatar_url])
 
   useEffect(() => {
     if (!isStudent) return
@@ -82,11 +84,11 @@ export default function Profile() {
       const payload: {
         name: string
         email: string
-        phone?: string
+        avatar_url?: string | null
         current_password?: string
         password?: string
         password_confirmation?: string
-      } = { name: name.trim(), email: email.trim(), phone: phone.trim() }
+      } = { name: name.trim(), email: email.trim(), avatar_url: avatarUrl }
       if (newPassword) {
         payload.current_password = currentPassword
         payload.password = newPassword
@@ -95,7 +97,7 @@ export default function Profile() {
       const updatedUser = await updateProfile(payload)
       setName(updatedUser.name)
       setEmail(updatedUser.email)
-      setPhone(updatedUser.phone ?? '')
+      setAvatarUrl(updatedUser.avatar_url ?? null)
       setCurrentPassword('')
       setNewPassword('')
       setPasswordConfirmation('')
@@ -115,50 +117,70 @@ export default function Profile() {
         description="Informasi akun dan preferensi penggunaan appleEdu."
       />
       <div className="grid gap-5 xl:grid-cols-[330px_minmax(0,1fr)]">
-        <Card className="p-6 text-center">
-          <div className="mx-auto grid h-20 w-20 place-items-center rounded-[22px] bg-slate-950 text-xl font-bold text-white">{user.initials}</div>
-          <h2 className="mt-4 text-xl font-semibold">{user.name}</h2>
-          <p className="mt-1 text-xs text-slate-500">{user.subtitle}</p>
-          <p className="mt-1 text-[11px] text-slate-400">{user.email}</p>
-          {user.phone ? (
-            <a
-              href={user.whatsapp_url ?? `https://wa.me/${user.phone.replace(/[^0-9]/g, '').replace(/^0/, '62')}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
-              title="Hubungi via WhatsApp"
-            >
-              <MessageCircle size={13} className="text-emerald-600" />
-              <span>{user.phone}</span>
-            </a>
-          ) : (
-            <p className="mt-1 text-[11px] text-slate-400">Belum ada nomor WhatsApp</p>
-          )}
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <Badge tone="green">Akun aktif</Badge>
-            <Badge>{roleLabel}</Badge>
-          </div>
+        <div className="dashboard-grid relative overflow-hidden rounded-[24px] border border-slate-800 bg-[#0D1B36] p-6 text-center text-white shadow-xl shadow-slate-950/15">
+          {/* Subtle background ambient glow & rings like login page */}
+          <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full border-[34px] border-blue-500/[.09]" />
+          <div className="pointer-events-none absolute -left-12 -bottom-12 h-44 w-44 rounded-full bg-blue-600/[.12] blur-xl" />
 
-          {isStudent ? (
-            <>
-              {error && <p role="status" className="mt-4 text-left text-xs text-amber-700">{error}</p>}
-              <div className="mt-6 grid grid-cols-2 gap-2 border-t border-slate-100 pt-5">
-                <ProfileMetric label="Progres materi" value={loading ? '—' : `${materialCount ? Math.round((completedCount / materialCount) * 100) : 0}%`} />
-                <ProfileMetric label="Rata-rata nilai final" value={loading ? '—' : averageScore == null ? '—' : averageScore.toFixed(1)} />
+          <div className="relative z-10">
+            {avatarUrl || user.avatar_url ? (
+              <div className="relative mx-auto h-24 w-24 overflow-hidden rounded-[24px] border-2 border-white/20 shadow-xl ring-4 ring-white/10">
+                <img
+                  src={avatarUrl || user.avatar_url || ''}
+                  alt={user.name}
+                  className="h-full w-full object-cover aspect-square"
+                />
               </div>
-            </>
-          ) : (
-            <div className="mt-6 rounded-xl border border-slate-100 bg-slate-50 p-4 text-left">
-              <p className="text-[10px] font-bold uppercase tracking-[.12em] text-slate-400">Workspace</p>
-              <p className="mt-2 text-sm font-semibold text-slate-800">{user.school}</p>
-              <p className="mt-1 text-xs text-slate-500">Role aktif: {roleLabel}</p>
+            ) : (
+              <div className="relative mx-auto grid h-20 w-20 place-items-center rounded-[22px] bg-gradient-to-br from-blue-600 to-indigo-700 text-xl font-extrabold text-white shadow-xl ring-4 ring-white/10">
+                {user.initials}
+              </div>
+            )}
+            <h2 className="mt-4 text-xl font-bold tracking-tight text-white">{user.name}</h2>
+            <p className="mt-1 text-xs font-medium text-blue-200/90">{user.subtitle}</p>
+            <p className="mt-1 text-[11px] font-mono text-slate-300">{user.email}</p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-[10px] font-semibold text-emerald-300 shadow-2xs">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                Akun aktif
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-blue-400/30 bg-blue-500/20 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-blue-200 shadow-2xs">
+                {roleLabel}
+              </span>
             </div>
-          )}
 
-          <Button variant="secondary" className="mt-5 w-full text-red-600 hover:bg-red-50" onClick={signOut}>
-            <LogOut size={16} />Keluar dari appleEdu
-          </Button>
-        </Card>
+            {isStudent ? (
+              <>
+                {error && <p role="status" className="mt-4 text-left text-xs text-amber-300">{error}</p>}
+                <div className="mt-6 grid grid-cols-2 gap-2 border-t border-white/10 pt-5">
+                  <div className="rounded-2xl border border-white/10 bg-white/[.05] p-3 text-left">
+                    <b className="text-xl font-bold text-white tracking-tight">{loading ? '—' : `${materialCount ? Math.round((completedCount / materialCount) * 100) : 0}%`}</b>
+                    <span className="mt-1 block text-[10px] text-slate-400">Progres materi</span>
+                  </div>
+                  <div className="rounded-2xl border border-white/10 bg-white/[.05] p-3 text-left">
+                    <b className="text-xl font-bold text-white tracking-tight">{loading ? '—' : averageScore == null ? '—' : averageScore.toFixed(1)}</b>
+                    <span className="mt-1 block text-[10px] text-slate-400">Rata-rata nilai final</span>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="mt-6 rounded-2xl border border-white/10 bg-white/[.06] p-4 text-left backdrop-blur-xs">
+                <p className="text-[10px] font-bold uppercase tracking-[.14em] text-blue-300/80">Workspace</p>
+                <p className="mt-1.5 text-sm font-semibold text-white">{user.school}</p>
+                <p className="mt-0.5 text-xs text-slate-300">Role aktif: {roleLabel}</p>
+              </div>
+            )}
+
+            <button
+              type="button"
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-2.5 text-xs font-semibold text-red-300 transition-colors hover:bg-red-500/20 hover:text-red-200"
+              onClick={signOut}
+            >
+              <LogOut size={15} />
+              <span>Keluar dari appleEdu</span>
+            </button>
+          </div>
+        </div>
 
         <Card className="p-5 sm:p-6">
           <div className="flex items-center gap-3">
@@ -167,36 +189,14 @@ export default function Profile() {
           </div>
           <p className="mt-3 text-xs leading-5 text-slate-500">Perubahan profil berlaku di semua portal. Password hanya diubah jika kolom password baru diisi.</p>
           <form onSubmit={event => void saveProfile(event)} className="mt-5 space-y-4">
+            <PhotoUploadInput
+              label="Foto Profil"
+              helperText="Format JPG/PNG/WebP, rasio 1:1 (persegi), maksimal 200 KB."
+              value={avatarUrl}
+              onChange={setAvatarUrl}
+            />
             <label className="block"><span className="mb-2 block text-xs font-semibold text-slate-700">Nama lengkap</span><Input value={name} onChange={event => setName(event.target.value)} autoComplete="name" maxLength={150} required /></label>
             <label className="block"><span className="mb-2 block text-xs font-semibold text-slate-700">Email</span><Input type="email" value={email} onChange={event => setEmail(event.target.value)} autoComplete="email" maxLength={255} required /></label>
-            <label className="block">
-              <span className="mb-2 block text-xs font-semibold text-slate-700">Nomor HP / WhatsApp Aktif</span>
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <Phone size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <Input
-                    type="tel"
-                    value={phone}
-                    onChange={event => setPhone(event.target.value)}
-                    placeholder="Contoh: 081234567890"
-                    maxLength={30}
-                    className="pl-9"
-                  />
-                </div>
-                {user.phone && (
-                  <a
-                    href={user.whatsapp_url ?? `https://wa.me/${user.phone.replace(/[^0-9]/g, '').replace(/^0/, '62')}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
-                    title="Uji chat WhatsApp"
-                  >
-                    <MessageCircle size={15} /> WhatsApp
-                  </a>
-                )}
-              </div>
-              <span className="mt-1 block text-[11px] text-slate-400">Nomor HP ini aktif untuk komunikasi sekolah dan dapat langsung dihubungi melalui tautan WhatsApp.</span>
-            </label>
             <div className="border-t border-slate-100 pt-4">
               <p className="flex items-center gap-2 text-sm font-semibold text-slate-800"><KeyRound size={15} />Ubah password (opsional)</p>
               <p className="mt-1 text-xs leading-5 text-slate-500">Masukkan password saat ini dan password baru minimal 10 karakter.</p>
@@ -214,6 +214,12 @@ export default function Profile() {
           </form>
         </Card>
       </div>
+
+      {user.role === 'admin' && (
+        <div className="mt-6">
+          <WhatsAppGatewaySettingsCard />
+        </div>
+      )}
     </AppShell>
   )
 }

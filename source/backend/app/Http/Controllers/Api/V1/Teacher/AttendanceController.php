@@ -41,14 +41,7 @@ class AttendanceController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $query=AttendanceSession::where('school_id',$request->user()->school_id)->whereHas('classroom.teachingAssignment',fn($q)=>$q->where('teacher_id',$request->user()->id))->with(['classroom.teachingAssignment.subject:id,code,name','classroom.teachingAssignment.classGroup:id,name'])->withCount('records')->latest('opens_at');
-        if($request->filled('date')){
-            $data=$request->validate(['date'=>['required','date_format:Y-m-d']]);
-            $query->whereDate('opens_at',$data['date']);
-        }else{
-            $query->limit(60);
-        }
-        $items=$query->get();
+        $items=AttendanceSession::where('school_id',$request->user()->school_id)->whereHas('classroom.teachingAssignment',fn($q)=>$q->where('teacher_id',$request->user()->id))->with(['classroom.teachingAssignment.subject:id,code,name','classroom.teachingAssignment.classGroup:id,name'])->withCount('records')->latest('opens_at')->limit(60)->get();
         return response()->json(['data'=>$items]);
     }
 

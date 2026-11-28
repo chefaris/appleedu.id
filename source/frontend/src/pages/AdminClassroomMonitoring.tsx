@@ -126,7 +126,6 @@ export default function AdminClassroomMonitoring() {
   return (
     <AppShell title="Monitoring Pembelajaran">
       <PageHeader
-        eyebrow="Admin • Supervisi Pembelajaran"
         title="Monitoring Kelas Digital & Materi Guru"
         description="Pantau seluruh kelas pembelajaran digital, ketersediaan materi bab, tugas, serta evaluasi yang disiapkan oleh dewan guru."
       />
@@ -138,33 +137,33 @@ export default function AdminClassroomMonitoring() {
       )}
 
       {/* Summary Stat Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
         <Stat
-          icon={<BookOpen size={20} />}
+          icon={<BookOpen size={18} />}
           title="Total Kelas Digital"
           value={summary?.total_classrooms ?? 0}
           subtitle={`${summary?.published_classrooms ?? 0} Terbit • ${summary?.draft_classrooms ?? 0} Draf`}
         />
         <Stat
-          icon={<Layers3 size={20} />}
+          icon={<Layers3 size={18} />}
           title="Modul & Bab Ajar"
           value={summary?.total_materials ?? 0}
-          subtitle={`Tersebar di ${summary?.total_sections ?? 0} Bab/Chapter`}
+          subtitle={`Di ${summary?.total_sections ?? 0} Bab/Chapter`}
         />
         <Stat
-          icon={<FileCheck2 size={20} />}
+          icon={<FileCheck2 size={18} />}
           title="Tugas & Kuis Evaluasi"
           value={(summary?.total_assignments ?? 0) + (summary?.total_quizzes ?? 0)}
-          subtitle={`${summary?.total_assignments ?? 0} Tugas • ${summary?.total_quizzes ?? 0} Kuis Ujian`}
+          subtitle={`${summary?.total_assignments ?? 0} Tugas • ${summary?.total_quizzes ?? 0} Kuis`}
         />
         <Stat
-          icon={<UserCheck size={20} />}
+          icon={<UserCheck size={18} />}
           title="Keaktifan Guru Digital"
           value={`${summary?.active_teachers_count ?? 0} / ${summary?.assigned_teachers_count ?? 0}`}
           subtitle={
             summary?.assigned_teachers_count
-              ? `${Math.round(((summary.active_teachers_count ?? 0) / summary.assigned_teachers_count) * 100)}% guru memiliki kelas digital`
-              : 'Belum ada penugasan guru'
+              ? `${Math.round(((summary.active_teachers_count ?? 0) / summary.assigned_teachers_count) * 100)}% guru aktif`
+              : 'Belum ada penugasan'
           }
         />
       </div>
@@ -256,12 +255,12 @@ export default function AdminClassroomMonitoring() {
           </div>
 
           {/* Filter 2: Mata Pelajaran */}
-          <div>
+          <div className="min-w-0">
             <label className="mb-1 block text-[11px] font-semibold text-slate-500">Mata Pelajaran</label>
             <select
               value={subjectId}
               onChange={e => setSubjectId(Number(e.target.value))}
-              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs text-slate-700 outline-none focus:border-blue-500"
+              className="h-9 w-full truncate rounded-xl border border-slate-200 bg-white px-2.5 text-xs text-slate-700 outline-none focus:border-blue-500"
             >
               <option value={0}>Semua Mata Pelajaran</option>
               {filterOptions?.subjects?.map(s => (
@@ -273,12 +272,12 @@ export default function AdminClassroomMonitoring() {
           </div>
 
           {/* Filter 3: Nama Guru */}
-          <div>
+          <div className="min-w-0">
             <label className="mb-1 block text-[11px] font-semibold text-slate-500">Nama Guru Pengampu</label>
             <select
               value={teacherId}
               onChange={e => setTeacherId(Number(e.target.value))}
-              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs text-slate-700 outline-none focus:border-blue-500"
+              className="h-9 w-full truncate rounded-xl border border-slate-200 bg-white px-2.5 text-xs text-slate-700 outline-none focus:border-blue-500"
             >
               <option value={0}>Semua Guru</option>
               {filterOptions?.teachers?.map(t => (
@@ -290,9 +289,9 @@ export default function AdminClassroomMonitoring() {
           </div>
 
           {/* Filter 4: Periode Tanggal */}
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center justify-between mb-1">
-              <label className="text-[11px] font-semibold text-slate-500">Periode Tanggal Dibuat</label>
+              <label className="text-[11px] font-semibold text-slate-500">Periode Dibuat</label>
               {(academicYearId !== 0 || subjectId !== 0 || teacherId !== 0 || fromDate || toDate || search || statusFilter !== 'all') && (
                 <button
                   type="button"
@@ -303,20 +302,20 @@ export default function AdminClassroomMonitoring() {
                 </button>
               )}
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1 min-w-0">
               <Input
                 type="date"
                 value={fromDate}
                 onChange={e => setFromDate(e.target.value)}
-                className="h-9 px-2 text-xs"
+                className="h-9 px-1.5 text-[11px] min-w-0 flex-1"
                 title="Dari Tanggal"
               />
-              <span className="text-slate-400 text-xs">s/d</span>
+              <span className="text-slate-400 text-xs shrink-0">s/d</span>
               <Input
                 type="date"
                 value={toDate}
                 onChange={e => setToDate(e.target.value)}
-                className="h-9 px-2 text-xs"
+                className="h-9 px-1.5 text-[11px] min-w-0 flex-1"
                 title="Sampai Tanggal"
               />
             </div>
@@ -349,16 +348,16 @@ export default function AdminClassroomMonitoring() {
             const semester = c.teaching_assignment?.semester
 
             return (
-              <Card key={c.id} className="flex flex-col overflow-hidden p-0 transition hover:shadow-md">
+              <Card key={c.id} className="flex flex-col overflow-hidden p-0 transition hover:shadow-md border border-slate-200/90 shadow-2xs">
                 {/* Header Card */}
-                <div className="bg-[#0D1B36] p-5 text-white dashboard-grid">
+                <div className="bg-[#0D1B36] p-4 text-white dashboard-grid">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <span className="rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider text-blue-200">
                         {c.code || subject?.code || 'MAPEL'}
                       </span>
-                      <h3 className="mt-2 text-lg font-semibold leading-tight text-white">{c.title}</h3>
-                      <p className="mt-1 text-xs text-slate-300">
+                      <h3 className="mt-1.5 text-base font-semibold leading-snug text-white">{c.title}</h3>
+                      <p className="mt-0.5 text-xs text-slate-300">
                         {classGroup?.name ?? 'Rombel'}{classGroup?.academicYear ? ` (${classGroup.academicYear.name})` : ''} • {semester?.name ?? 'Semester'}
                       </p>
                     </div>
@@ -369,66 +368,66 @@ export default function AdminClassroomMonitoring() {
                 </div>
 
                 {/* Body Content */}
-                <div className="flex flex-1 flex-col p-5">
+                <div className="flex flex-1 flex-col p-4">
                   {/* Teacher Info */}
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
                     <div>
                       <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Guru Pengampu</p>
-                      <p className="font-semibold text-slate-800 text-sm">{teacher?.name ?? 'Belum ditentukan'}</p>
+                      <p className="font-semibold text-slate-800 text-xs sm:text-sm">{teacher?.name ?? 'Belum ditentukan'}</p>
                     </div>
                     {waUrl && (
                       <a
                         href={waUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                        className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-emerald-50 px-2 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-100"
                         title="Hubungi Guru via WhatsApp"
                       >
-                        <MessageCircle size={14} />
+                        <MessageCircle size={13} />
                         <span>Chat WA</span>
                       </a>
                     )}
                   </div>
 
                   {/* Metrics Badge row */}
-                  <div className="mt-4 grid grid-cols-4 gap-2 text-center text-xs">
-                    <div className="rounded-lg bg-slate-50 p-2">
-                      <span className="block text-base font-bold text-slate-800">{c.sections_count ?? 0}</span>
+                  <div className="mt-3 grid grid-cols-4 gap-1.5 text-center text-xs">
+                    <div className="rounded-lg bg-slate-50 p-1.5">
+                      <span className="block text-sm font-bold text-slate-800">{c.sections_count ?? 0}</span>
                       <span className="text-[10px] text-slate-500">Bab</span>
                     </div>
-                    <div className="rounded-lg bg-blue-50/70 p-2 text-blue-900">
-                      <span className="block text-base font-bold">{c.materials_count ?? 0}</span>
+                    <div className="rounded-lg bg-blue-50/70 p-1.5 text-blue-900">
+                      <span className="block text-sm font-bold">{c.materials_count ?? 0}</span>
                       <span className="text-[10px]">Materi</span>
                     </div>
-                    <div className="rounded-lg bg-purple-50/70 p-2 text-purple-900">
-                      <span className="block text-base font-bold">{c.assignments_count ?? 0}</span>
+                    <div className="rounded-lg bg-purple-50/70 p-1.5 text-purple-900">
+                      <span className="block text-sm font-bold">{c.assignments_count ?? 0}</span>
                       <span className="text-[10px]">Tugas</span>
                     </div>
-                    <div className="rounded-lg bg-amber-50/70 p-2 text-amber-900">
-                      <span className="block text-base font-bold">{c.quizzes_count ?? 0}</span>
+                    <div className="rounded-lg bg-amber-50/70 p-1.5 text-amber-900">
+                      <span className="block text-sm font-bold">{c.quizzes_count ?? 0}</span>
                       <span className="text-[10px]">Kuis</span>
                     </div>
                   </div>
 
                   {c.description && (
-                    <p className="mt-3 line-clamp-2 text-xs text-slate-500 leading-relaxed">
+                    <p className="mt-2.5 line-clamp-2 text-xs text-slate-500 leading-relaxed">
                       {c.description}
                     </p>
                   )}
 
-                  <div className="mt-3 flex items-center justify-between text-[11px] text-slate-400">
+                  <div className="mt-2.5 flex items-center justify-between text-[10px] text-slate-400">
                     <span>Dibuat: {c.created_at ? new Date(c.created_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</span>
                     {classGroup?.academicYear && <span className="font-medium text-slate-500">TA {classGroup.academicYear.name}</span>}
                   </div>
 
                   {/* Action Button */}
-                  <div className="mt-auto pt-4">
+                  <div className="mt-auto pt-3">
                     <Button
                       variant="secondary"
-                      className="w-full text-xs"
+                      className="w-full text-xs h-9"
                       onClick={() => void openInspection(c.id)}
                     >
-                      <Eye size={14} className="mr-1.5" />
+                      <Eye size={13} className="mr-1.5" />
                       Inspeksi Materi & Evaluasi
                     </Button>
                   </div>
@@ -716,7 +715,7 @@ export default function AdminClassroomMonitoring() {
                         </div>
                       ) : (
                         <div className="grid gap-2 sm:grid-cols-2">
-                          {inspectDetail.teaching_assignment.class_group.enrollments.map((enr: EnrolledStudentItem, idx: number) => (
+                          {inspectDetail.teaching_assignment.class_group.enrollments.map((enr: any, idx: number) => (
                             <div key={enr.id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/60 p-3 text-xs">
                               <div className="flex items-center gap-2">
                                 <span className="font-mono text-slate-400">{idx + 1}.</span>
@@ -764,17 +763,19 @@ export default function AdminClassroomMonitoring() {
 
 function Stat({ icon, title, value, subtitle }: { icon: React.ReactNode; title: string; value: string | number; subtitle: string }) {
   return (
-    <Card className="p-5">
+    <Card className="p-3.5 border border-slate-200/90 shadow-2xs hover:border-slate-300 transition">
       <div className="flex items-center gap-3">
-        <div className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-blue-700">
+        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600 shadow-2xs">
           {icon}
         </div>
-        <div>
-          <p className="text-2xl font-bold text-slate-900">{value}</p>
-          <p className="text-[11px] font-semibold text-slate-600">{title}</p>
+        <div className="min-w-0 flex-1">
+          <p className="text-xl font-bold font-mono tracking-tight text-slate-900 leading-none">
+            {value}
+          </p>
+          <p className="text-xs font-semibold text-slate-700 truncate mt-1">{title}</p>
+          <p className="text-[11px] text-slate-400 truncate mt-0.5">{subtitle}</p>
         </div>
       </div>
-      <p className="mt-3 border-t border-slate-100 pt-2 text-[11px] text-slate-400">{subtitle}</p>
     </Card>
   )
 }

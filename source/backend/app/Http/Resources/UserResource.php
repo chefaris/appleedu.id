@@ -22,9 +22,8 @@ class UserResource extends JsonResource
             'name' => $this->name,
             'username' => $this->username,
             'email' => $this->email,
-            'phone' => $this->phone ?? $this->teacherProfile?->phone ?? $this->studentProfile?->phone,
-            'whatsapp_url' => $this->whatsapp_url,
             'role' => $normalizedRole,
+            'avatar_url' => $this->avatar_url,
             'initials' => $this->initials,
             'school' => $this->school?->name ?? 'Pratama Kreatif Mandiri',
             'subtitle' => $this->subtitle ?? match ($normalizedRole) {

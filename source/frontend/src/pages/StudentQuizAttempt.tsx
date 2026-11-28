@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Send } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Maximize2, Minimize2, Send, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router'
 import AppShell from '@/components/layout/AppShell'
 import { Button, Card } from '@/components/ui'
 import { quizApi, type AttemptQuestion, type QuizAttempt } from '@/features/quiz/api'
 import { ApiError } from '@/lib/api/client'
-import { formatTimerSeconds } from '@/lib/time'
 
 export default function StudentQuizAttempt() {
   const { attemptId } = useParams()
@@ -18,13 +17,16 @@ export default function StudentQuizAttempt() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [violationCount, setViolationCount] = useState(0)
+  const [showViolationWarning, setShowViolationWarning] = useState(false)
+  const [isFullscreen, setIsFullscreen] = useState(false)
   const submitGuard = useRef(false)
   const autoSubmitStarted = useRef(false)
   const pendingSaveCount = useRef(0)
   const saveQueue = useRef<Promise<void>>(Promise.resolve())
   const failedAnswers = useRef(new Set<number>())
-  const serverOffsetRef = useRef<number>(0)
   const submitRef = useRef<(automatic?: boolean) => Promise<void>>(async () => {})
+  const lastViolationTime = useRef(0)
 
   useEffect(() => {
     let active = true
@@ -47,22 +49,10 @@ export default function StudentQuizAttempt() {
 
     quizApi.student.attempt(id)
       .then(result => {
-        if (!active) return
-        setAttempt(result.data)
-        if (result.data.server_time) {
-          const serverTimestamp = new Date(result.data.server_time).getTime()
-          serverOffsetRef.current = serverTimestamp - Date.now()
-        }
-        if (typeof result.data.remaining_seconds === 'number') {
-          setSecondsLeft(result.data.remaining_seconds)
-        }
+        if (active) setAttempt(result.data)
       })
       .catch(cause => {
         if (!active) return
-        if (cause instanceof ApiError && cause.status === 409) {
-          navigate(`/quiz/results/${id}`, { replace: true })
-          return
-        }
         setError(cause instanceof ApiError && cause.status === 404
           ? 'Attempt ujian tidak ditemukan atau tidak tersedia untuk akunmu.'
           : cause instanceof Error ? cause.message : 'Attempt tidak tersedia.')
@@ -74,7 +64,7 @@ export default function StudentQuizAttempt() {
     return () => {
       active = false
     }
-  }, [id, navigate])
+  }, [id])
 
   const answeredCount = useMemo(() => attempt?.questions.filter(isAnswered).length ?? 0, [attempt])
   const question = attempt?.questions[questionIndex]
@@ -96,18 +86,12 @@ export default function StudentQuizAttempt() {
 
     const request = saveQueue.current.then(async () => {
       try {
-        const res = await quizApi.student.saveAnswer(attempt.id, {
+        await quizApi.student.saveAnswer(attempt.id, {
           quiz_question_id: target.id,
           selected_option_id: patch?.selected_option_id,
           boolean_answer: patch?.boolean_answer,
           text_answer: patch?.text_answer,
         })
-        if (res.server_time) {
-          serverOffsetRef.current = new Date(res.server_time).getTime() - Date.now()
-        }
-        if (typeof res.remaining_seconds === 'number') {
-          setSecondsLeft(res.remaining_seconds)
-        }
         failedAnswers.current.delete(target.id)
       } catch (cause) {
         failedAnswers.current.add(target.id)
@@ -135,21 +119,13 @@ export default function StudentQuizAttempt() {
     setError('')
 
     try {
-      try {
-        await saveQueue.current
-      } catch {
-        // Abaikan error queue saat auto submit waktu habis
-      }
-      if (!automatic && failedAnswers.current.size > 0) {
+      await saveQueue.current
+      if (failedAnswers.current.size > 0) {
         throw new Error('Ada jawaban yang belum berhasil tersimpan. Periksa pesan penyimpanan lalu coba kirim lagi.')
       }
       const result = await quizApi.student.submit(attempt.id)
       navigate(`/quiz/results/${result.data.id}`, { replace: true })
     } catch (cause) {
-      if (cause instanceof ApiError && (cause.status === 409 || cause.status === 422)) {
-        navigate(`/quiz/results/${attempt.id}`, { replace: true })
-        return
-      }
       submitGuard.current = false
       setSubmitting(false)
       setError(cause instanceof Error ? cause.message : 'Gagal mengirim ujian.')
@@ -163,8 +139,7 @@ export default function StudentQuizAttempt() {
 
     function tick() {
       if (expirationTime === null) return
-      const currentServerTime = Date.now() + serverOffsetRef.current
-      const remaining = Math.max(0, Math.floor((expirationTime - currentServerTime) / 1000))
+      const remaining = Math.max(0, Math.floor((expirationTime - Date.now()) / 1000))
       setSecondsLeft(remaining)
       if (remaining === 0 && !autoSubmitStarted.current && !submitGuard.current) {
         autoSubmitStarted.current = true
@@ -176,6 +151,61 @@ export default function StudentQuizAttempt() {
     const timer = window.setInterval(tick, 1000)
     return () => window.clearInterval(timer)
   }, [expirationTime])
+
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().then(() => setIsFullscreen(true)).catch(() => {})
+    } else {
+      document.exitFullscreen().then(() => setIsFullscreen(false)).catch(() => {})
+    }
+  }
+
+  useEffect(() => {
+    if (!attempt || submitGuard.current || attempt.status !== 'in_progress') return
+
+    function handleViolation(reason: string) {
+      if (!attempt?.id || submitGuard.current) return
+      const now = Date.now()
+      if (now - lastViolationTime.current < 2500) return
+      lastViolationTime.current = now
+
+      setViolationCount(prev => {
+        const next = prev + 1
+        if (attempt?.id) {
+          void quizApi.student.recordViolation(attempt.id, {
+            type: 'tab_switch',
+            reason: `${reason} (Pelanggaran ke-${next})`
+          }).catch(() => {})
+        }
+        return next
+      })
+      setShowViolationWarning(true)
+    }
+
+    function onVisibilityChange() {
+      if (document.hidden) {
+        handleViolation('Siswa berpindah tab browser atau meminimalkan jendela ujian')
+      }
+    }
+
+    function onWindowBlur() {
+      handleViolation('Fokus jendela ujian hilang (beralih ke aplikasi lain)')
+    }
+
+    function onFullscreenChange() {
+      setIsFullscreen(Boolean(document.fullscreenElement))
+    }
+
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    window.addEventListener('blur', onWindowBlur)
+    document.addEventListener('fullscreenchange', onFullscreenChange)
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      window.removeEventListener('blur', onWindowBlur)
+      document.removeEventListener('fullscreenchange', onFullscreenChange)
+    }
+  }, [attempt?.id, attempt?.status])
 
   if (loading) {
     return <AppShell title="Ujian berlangsung"><Card className="h-64 animate-pulse bg-slate-100" /></AppShell>
@@ -212,8 +242,22 @@ export default function StudentQuizAttempt() {
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Attempt {attempt.attempt_no}</p>
             <h2 className="truncate text-xl font-semibold">{attempt.quiz.title}</h2>
           </div>
-          <div className={`flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold ${secondsLeft < 300 ? 'bg-red-50 text-red-700' : 'bg-slate-950 text-white'}`}>
-            <Clock3 size={17} />{formatTimerSeconds(secondsLeft)}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" size="sm" onClick={toggleFullscreen}>
+              {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+              <span>{isFullscreen ? 'Normal' : 'Layar Penuh'}</span>
+            </Button>
+            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700">
+              <ShieldCheck size={14} />Pengawasan Aktif
+            </span>
+            {violationCount > 0 && (
+              <span className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 animate-pulse">
+                <ShieldAlert size={14} />{violationCount} Peringatan
+              </span>
+            )}
+            <div className={`flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold ${secondsLeft < 300 ? 'bg-red-50 text-red-700' : 'bg-slate-950 text-white'}`}>
+              <Clock3 size={17} />{formatTime(secondsLeft)}
+            </div>
           </div>
           <span role="status" className="text-xs text-slate-400">{saving ? 'Menyimpan jawaban...' : 'Jawaban tersimpan'}</span>
         </div>
@@ -265,6 +309,32 @@ export default function StudentQuizAttempt() {
           </Card>
         </div>
       </div>
+
+      {showViolationWarning && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-red-200 text-center animate-in zoom-in-95 duration-150">
+            <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-red-100 text-red-600">
+              <ShieldAlert size={28} />
+            </div>
+            <h3 className="mt-4 text-lg font-bold text-slate-900">Peringatan Integritas Ujian!</h3>
+            <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+              Sistem mendeteksi bahwa Anda meninggalkan jendela ujian (berpindah tab browser atau membuka aplikasi lain).
+            </p>
+            <div className="mt-4 rounded-xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-900 text-left">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-slate-700">Jumlah Pelanggaran:</span>
+                <span className="rounded-md bg-red-600 px-2 py-0.5 font-bold text-white text-[11px]">{violationCount} kali</span>
+              </div>
+              <p className="mt-2 text-[11px] text-amber-700 leading-4">
+                Peringatan: Seluruh riwayat perpindahan tab dan aplikasi dicatat otomatis dalam log audit pengawas ujian guru.
+              </p>
+            </div>
+            <Button className="mt-5 w-full" variant="dark" onClick={() => setShowViolationWarning(false)}>
+              Saya Mengerti, Kembali ke Ujian
+            </Button>
+          </div>
+        </div>
+      )}
     </AppShell>
   )
 }
@@ -334,3 +404,6 @@ function isAnswered(question: AttemptQuestion) {
   ))
 }
 
+function formatTime(seconds: number) {
+  return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
+}

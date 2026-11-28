@@ -16,25 +16,17 @@ class GradeController extends Controller
 
     private function available(Request $request)
     {
-        $yearId = $request->query('academic_year_id');
-
         return Classroom::query()
             ->where('school_id', $request->user()->school_id)
-            ->whereHas('teachingAssignment.classGroup.enrollments', function ($q) use ($request, $yearId) {
-                $q->where('student_id', $request->user()->id);
-                if ($yearId) {
-                    $q->whereHas('classGroup', fn ($cg) => $cg->where('academic_year_id', $yearId));
-                } elseif (! $request->boolean('all_years')) {
-                    $q->where('status', 'active')
-                      ->whereHas('classGroup.academicYear', fn ($ay) => $ay->where('is_active', true));
-                }
-            });
+            ->whereHas('teachingAssignment.classGroup.enrollments', fn ($q) =>
+                $q->where('student_id', $request->user()->id)->where('status','active')
+            );
     }
 
     public function index(Request $request): JsonResponse
     {
         $items = $this->available($request)
-            ->with(['teachingAssignment.subject:id,code,name','teachingAssignment.classGroup:id,name,academic_year_id','teachingAssignment.semester:id,name','gradebookSetting'])
+            ->with(['teachingAssignment.subject:id,code,name','teachingAssignment.classGroup:id,name','gradebookSetting'])
             ->orderBy('title')
             ->get()
             ->map(function (Classroom $classroom) use ($request) {
@@ -47,7 +39,6 @@ class GradeController extends Controller
                     'title'=>$classroom->title,
                     'subject'=>$classroom->teachingAssignment?->subject,
                     'class_group'=>$classroom->teachingAssignment?->classGroup,
-                    'semester'=>$classroom->teachingAssignment?->semester,
                     'published'=>$published,
                     'published_at'=>$published ? $classroom->gradebookSetting?->published_at : null,
                     'final_grade'=>$published && $record ? [
@@ -61,18 +52,7 @@ class GradeController extends Controller
                 ];
             });
 
-        $studentYears = \App\Models\AcademicYear::where('school_id', $request->user()->school_id)
-            ->whereHas('classes.enrollments', fn ($q) => $q->where('student_id', $request->user()->id))
-            ->orderByDesc('starts_on')
-            ->get(['id', 'name', 'is_active']);
-
-        return response()->json([
-            'data' => $items,
-            'meta' => [
-                'academic_years' => $studentYears,
-                'active_academic_year_id' => $studentYears->firstWhere('is_active', true)?->id,
-            ]
-        ]);
+        return response()->json(['data'=>$items]);
     }
 
     public function show(Request $request, int $classroomId): JsonResponse

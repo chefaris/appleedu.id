@@ -122,15 +122,16 @@ export function NotificationCenter({
     }
 
     // 5. Quota usage >= 90%
-    if (tenant.metrics && tenant.metrics.students > 0 && tenant.metrics.max_students > 0) {
-      const ratio = tenant.metrics.students / tenant.metrics.max_students
+    const metrics = (tenant as any).metrics
+    if (metrics && metrics.students > 0 && metrics.max_students > 0) {
+      const ratio = metrics.students / metrics.max_students
       if (ratio >= 0.9) {
         const pct = Math.round(ratio * 100)
         reminders.push({
           id: `quota-${tenant.id}`,
           type: 'quota',
           title: tenant.name,
-          subtitle: `Kuota akun siswa telah mencapai ${tenant.metrics.students} dari ${tenant.metrics.max_students} user (${pct}%). Sarankan upgrade paket.`,
+          subtitle: `Kuota akun siswa telah mencapai ${metrics.students} dari ${metrics.max_students} user (${pct}%). Sarankan upgrade paket.`,
           dateLabel: `${pct}% Kuota Terpakai`,
           tenant,
         })

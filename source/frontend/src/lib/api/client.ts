@@ -105,21 +105,12 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const data = response.status === 204 ? null : await response.json().catch(() => null)
 
   if (!response.ok) {
-    const errObj = typeof data === 'object' && data ? (data as Record<string, unknown>) : null
-    let message = ''
+    let message = typeof data === 'object' && data && 'message' in data
+      ? String((data as { message?: unknown }).message ?? 'Request gagal')
+      : 'Request gagal'
 
-    if (errObj?.errors && typeof errObj.errors === 'object') {
-      const errList = Object.values(errObj.errors as Record<string, unknown[]>)
-      const firstErr = errList.find((v) => Array.isArray(v) && v.length > 0)?.[0]
-      if (firstErr) message = String(firstErr)
-    }
-
-    if (!message && errObj?.message) {
-      message = String(errObj.message)
-    }
-
-    if (!message) {
-      message = response.status === 401 ? 'Sesi Anda telah berakhir. Silakan login kembali.' : 'Request gagal'
+    if (response.status === 401 || message.toLowerCase() === 'unauthenticated.') {
+      message = 'Sesi akun Anda telah berakhir atau Anda belum login sebagai Admin. Silakan login kembali.'
     }
 
     throw new ApiError(message, response.status, data)

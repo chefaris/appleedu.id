@@ -7,7 +7,6 @@
 - [ ] Pastikan port `8086` kosong dan Nginx site staging hanya menangani domain `demo.appleedu.id` sebelum diaktifkan.
 - [ ] Kode staging ditempatkan di `/opt/appleedu-staging`; direktori deployment `/opt/appleedu` dan `/opt/edunova` tidak ditimpa.
 - [ ] Port 80 dan 443 terbuka.
-- [ ] `APP_PORT` tidak sedang listen dan tidak menjadi upstream Nginx site lain; pada VPS bersama, tetapkan port loopback kosong di `.env.production` sebelum installer dijalankan.
 - [ ] Backup server lama tersedia jika ini migrasi.
 
 ## Instalasi

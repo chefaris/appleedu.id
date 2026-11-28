@@ -14,7 +14,7 @@ export async function exportGradebookToExcel(gradebook: Gradebook): Promise<void
     { header: 'Nilai Tugas', key: 'assignment', width: 14 },
     { header: 'Nilai Kuis', key: 'quiz', width: 14 },
     { header: 'Progres Materi (%)', key: 'progress', width: 20 },
-    { header: 'Penyesuaian Nilai', key: 'adjustment', width: 20 },
+    { header: 'Penyesuaian Nilai (Adj)', key: 'adjustment', width: 22 },
     { header: 'Nilai Akhir', key: 'final', width: 14 },
     { header: 'Predikat', key: 'letter', width: 12 },
     { header: 'Status', key: 'status', width: 16 },

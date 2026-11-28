@@ -190,7 +190,7 @@ export default function QuizImportModal({ isOpen, onClose, quizId, onImported }:
       }))
 
       const res = await quizApi.teacher.bulkCreateQuestions(quizId, payload)
-      await onImported(res.count || payload.length)
+      await onImported(res.data?.count || payload.length)
       handleClose()
     } catch (err) {
       setParseError(err instanceof Error ? err.message : 'Gagal mengimpor soal ke database.')

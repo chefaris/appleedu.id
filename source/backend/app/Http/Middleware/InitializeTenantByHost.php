@@ -15,7 +15,7 @@ class InitializeTenantByHost
 
     public function optional(Request $request, Closure $next)
     {
-        if ($this->isCentralDomain($request) || $this->isInternalHealthCheck($request)) {
+        if ($this->isCentralDomain($request)) {
             return $next($request);
         }
 
@@ -40,18 +40,8 @@ class InitializeTenantByHost
         return in_array(strtolower($request->getHost()), config('tenancy.central_domains', []), true);
     }
 
-    private function isInternalHealthCheck(Request $request): bool
-    {
-        return $request->is('api/v1/health')
-            && in_array($request->getHost(), ['127.0.0.1', '::1', 'localhost'], true);
-    }
-
     private function runInTenantContext(Request $request, Closure $next)
     {
-        if (tenancy()->initialized) {
-            return $next($request);
-        }
-
         return app(InitializeTenancyByDomain::class)->handle(
             $request,
             function (Request $request) use ($next) {

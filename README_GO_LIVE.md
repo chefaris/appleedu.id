@@ -17,7 +17,7 @@ Core roadmap: Phase 01–10 selesai.
 - `scripts/test-disaster-recovery.sh` — uji dump/restore PostgreSQL dan storage pada database uji terisolasi.
 - `scripts/create-admin.sh` — membuat sekolah dan administrator pertama.
 - `scripts/update.sh` — backup, rebuild, migrate, start.
-- `docs/` — Manual Book PDF/DOCX serta panduan Portal Superadmin dan tenant go-live.
+- `docs/` — Manual Book PDF dan DOCX.
 
 ## Arsitektur Production
 
@@ -41,7 +41,7 @@ React/PWA static       /api, /sanctum, /storage
          PostgreSQL 18             Redis 8
 ```
 
-PostgreSQL dan Redis **tidak dipublish ke internet**. Frontend container hanya bind ke `127.0.0.1:${APP_PORT}` (default `8080`); domain publik masuk melalui Nginx host. Pada VPS bersama, pilih port loopback yang tidak sedang listen dan tidak dituju oleh upstream Nginx lain. Installer memeriksa kedua kondisi tersebut dan mempertahankan nilai `APP_PORT` dari `.env.production` atau environment.
+PostgreSQL dan Redis **tidak dipublish ke internet**. Frontend container hanya bind ke `127.0.0.1:8080`; domain publik masuk melalui Nginx host.
 
 ## Persyaratan Server
 
@@ -189,40 +189,6 @@ docker compose -p appleedu-staging --env-file .env.staging \
 curl -fsS https://demo.appleedu.id/api/v1/health
 ```
 
-Untuk memasang file uji portal admin, guru, dan murid pada satu tenant staging:
-
-```bash
-docker compose -p appleedu-staging --env-file .env.staging \
-  -f docker-compose.staging.yml exec backend \
-  php artisan tenants:seed-demo-files pratama.demo.appleedu.id
-```
-
-Perintah ini membuat kelas khusus DEMO beserta akun guru dan murid demo jika
-belum tersedia, lalu memasang materi file, lampiran tugas, dan contoh jawaban
-pada tenant yang domainnya disebutkan. Password sementara akun yang baru dibuat
-ditampilkan satu kali di output; simpan dengan aman sebelum menutup terminal.
-Menjalankan ulang perintah tidak mengganti password atau menampilkan ulang
-kredensial. File dapat diakses oleh admin tenant, guru demo, dan murid demo
-sesuai aturan akses portal. Jalankan hanya pada tenant staging yang dimaksud.
-
-Untuk mengisi data master akademik dan aktivitas portal guru (kelas digital,
-materi, tugas, kuis beserta soal dan hasil, absensi, serta penilaian), jalankan
-perintah berikut setelah `seed-demo-files` berhasil:
-
-```bash
-docker compose -p appleedu-staging --env-file .env.staging \
-  -f docker-compose.staging.yml exec backend \
-  php artisan tenants:seed-demo-portal pratama.demo.appleedu.id
-```
-
-Perintah ini menambah data bertanda DEMO untuk tahun ajaran/semester, program
-keahlian, mata pelajaran, kelas, profil dan pendaftaran murid, penugasan guru,
-serta aktivitas kelas. Aman dijalankan ulang; password sementara untuk akun
-murid demo yang baru dibuat hanya muncul pada eksekusi pertama. Simpan password
-tersebut dengan aman. Kalender belajar mengambil agenda dari tenggat tugas dan
-kuis, sehingga data bertanggal dari perintah ini akan tampil di kalender guru
-dan murid. Tidak ada entitas acara kalender terpisah pada aplikasi saat ini.
-
 Jangan jalankan `docker compose down -v` atau menghapus volume kecuali memang
 sedang membuang staging. Untuk menghentikan container staging tanpa menghapus
 datanya, gunakan `docker compose ... stop`; proyek production dan volumenya
@@ -251,12 +217,8 @@ superadmin pusat:
 
 Masukkan nama, email, dan password superadmin. Setelah login ke portal pusat,
 daftarkan sekolah dari menu Tenants; provisioning membuat database tenant,
-subdomain, paket trial, dan akun admin sekolah. Form pendaftaran meminta
-username serta password awal admin (minimal 12 karakter). Password tidak
-dikirim kembali oleh API dan tidak dapat dibaca dari sistem setelah dibuat.
-Menu sekolah juga menyediakan tindakan **Reset password admin** untuk
-menetapkan password baru yang telah dikonfirmasi. Password baru tidak
-dikembalikan oleh API reset.
+subdomain, paket trial, dan akun admin sekolah. Password admin sekolah hanya
+ditampilkan satu kali setelah pendaftaran berhasil.
 
 ### Memindahkan Data Sekolah Lama ke Tenant
 
@@ -543,7 +505,4 @@ git show --stat --oneline --decorate v1.0.1-rc.1
 - Batasi SSH dan gunakan firewall server/provider.
 - Lakukan update OS dan Docker secara berkala.
 
-Lihat `docs/Manual_Book_EduNova_V1.0_Stable.pdf` untuk panduan penggunaan
-fitur umum dan instalasi. Panduan khusus Portal Superadmin, pendaftaran tenant,
-dan langkah tenant sampai go-live tersedia pada
-[`docs/Manual_Book_Superadmin_Tenant_GoLive.md`](docs/Manual_Book_Superadmin_Tenant_GoLive.md).
+Lihat `docs/Manual_Book_EduNova_V1.0_Stable.pdf` untuk panduan penggunaan fitur dan instalasi yang lebih lengkap.

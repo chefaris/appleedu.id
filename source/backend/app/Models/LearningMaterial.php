@@ -32,7 +32,6 @@ class LearningMaterial extends Model
     }
 
     public function section(): BelongsTo { return $this->belongsTo(CourseSection::class, 'course_section_id'); }
-    public function courseSection(): BelongsTo { return $this->section(); }
     public function progressRecords(): HasMany { return $this->hasMany(MaterialProgress::class); }
 
     public function getFileUrlAttribute(): ?string

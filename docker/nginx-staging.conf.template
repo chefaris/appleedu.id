@@ -1,14 +1,14 @@
 server {
     listen 80;
     listen [::]:80;
-    server_name .demo.appleedu.id;
+    server_name demo.appleedu.id .demo.appleedu.id;
     return 301 https://$host$request_uri;
 }
 
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
-    server_name .demo.appleedu.id;
+    server_name demo.appleedu.id .demo.appleedu.id;
 
     ssl_certificate /etc/letsencrypt/live/demo.appleedu.id/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/demo.appleedu.id/privkey.pem;

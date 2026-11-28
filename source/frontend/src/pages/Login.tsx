@@ -1,5 +1,16 @@
-import { useEffect, useState } from 'react'
-import { AlertCircle, ArrowRight, CheckCircle2, Eye, EyeOff, LockKeyhole, Mail, Sparkles } from 'lucide-react'
+﻿import { useEffect, useState } from 'react'
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  LockKeyhole,
+  Mail,
+  Sparkles,
+  Users,
+} from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { motion } from 'motion/react'
 import { Brand } from '@/components/shared/Brand'
@@ -95,31 +106,107 @@ export default function Login({ portal }: { portal: 'tenant' | 'superadmin' }) {
           <p className="text-[11px] font-bold uppercase tracking-[.15em] text-blue-700">{isSuperAdminPortal ? 'Portal administrator pusat' : brandName}</p><h2 className="mt-2 text-3xl font-bold tracking-[-.04em] text-slate-950">{isSuperAdminPortal ? 'Masuk ke Portal Superadmin' : 'Masuk ke portal sekolah'}</h2><p className="mt-2 text-sm leading-6 text-slate-500">{isSuperAdminPortal ? 'Gunakan akun superadmin untuk mengelola tenant dan layanan appleEdu.' : 'Gunakan email atau username akun sekolah untuk melanjutkan aktivitas belajar.'}</p>
 
           <form onSubmit={submit} className="mt-6 space-y-4">
-            <label className="block"><span className="mb-2 block text-xs font-semibold text-slate-700">Email atau username</span><div className="relative"><Mail size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><Input className="pl-10" value={identifier} onChange={(e)=>setIdentifier(e.target.value)} autoComplete="username" /></div></label>
-            <label className="block"><span className="mb-2 block text-xs font-semibold text-slate-700">Password</span><div className="relative"><LockKeyhole size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><Input className="pl-10 pr-10" type={show?'text':'password'} value={password} onChange={(e)=>setPassword(e.target.value)} autoComplete="current-password" /><button type="button" onClick={()=>setShow(v=>!v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">{show?<EyeOff size={16}/>:<Eye size={16}/>}</button></div></label>
-            {error && <div className="flex gap-2 rounded-xl border border-red-100 bg-red-50 px-3 py-2.5 text-xs leading-5 text-red-700"><AlertCircle size={16} className="mt-0.5 shrink-0" />{error}</div>}
-            <Button type="submit" size="lg" className="w-full" disabled={loading}>{loading?'Memverifikasi akun...':<>Masuk ke workspace<ArrowRight size={16}/></>}</Button>
-          </form>
-
-          <div className="mt-4 text-right">
-            {!isSuperAdminPortal && <Link to="/forgot-password" className="text-xs font-semibold text-blue-700 hover:text-blue-800">Lupa password?</Link>}
-          </div>
-          <Card className="mt-6 bg-slate-50 p-4 shadow-none">
-            <p className="text-xs leading-5 text-slate-500">{isSuperAdminPortal ? 'Portal ini hanya menerima akun superadmin appleEdu.' : 'Setelah masuk, Anda akan diarahkan otomatis ke dashboard sesuai peran akun sekolah.'}</p>
-            {window.location.hostname.endsWith('localhost') && (
-              <div className="mt-3 border-t border-slate-200/80 pt-2.5">
-                <p className="text-[11px] text-slate-400">Mode Lokal (Dev):</p>
-                {isSuperAdminPortal ? (
-                  <a href={`http://pratama.localhost:${window.location.port || '5173'}`} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline">
-                    Buka Portal Sekolah Pratama (Admin, Guru, Siswa) &rarr;
-                  </a>
-                ) : (
-                  <a href={`http://localhost:${window.location.port || '5173'}`} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline">
-                    Buka Portal Superadmin (Pusat SaaS) &rarr;
-                  </a>
-                )}
+            <label className="block">
+              <span className="mb-2 block text-xs font-semibold text-slate-700">Email atau username</span>
+              <div className="relative">
+                <Mail size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Input
+                  className="pl-10"
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  autoComplete="username"
+                  placeholder="nama@sekolah.sch.id atau username"
+                />
+              </div>
+            </label>
+            <div>
+              <label className="block">
+                <span className="mb-2 block text-xs font-semibold text-slate-700">Password</span>
+                <div className="relative">
+                  <LockKeyhole size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <Input
+                    className="pl-10 pr-10"
+                    type={show ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    autoComplete="current-password"
+                    placeholder="••••••••"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShow((v) => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
+                  >
+                    {show ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+              </label>
+              {!isSuperAdminPortal && (
+                <div className="mt-2 text-right">
+                  <Link
+                    to="/forgot-password"
+                    className="text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline transition-colors inline-block"
+                  >
+                    Lupa password?
+                  </Link>
+                </div>
+              )}
+            </div>
+            {error && (
+              <div className="flex gap-2 rounded-xl border border-red-100 bg-red-50 px-3 py-2.5 text-xs leading-5 text-red-700">
+                <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                {error}
               </div>
             )}
+            <Button type="submit" size="lg" className="w-full" disabled={loading}>
+              {loading ? 'Memverifikasi akun...' : <>Masuk ke workspace<ArrowRight size={16} /></>}
+            </Button>
+          </form>
+
+          {!isSuperAdminPortal && (
+            <div className="mt-6">
+              <div className="relative mb-4 flex items-center justify-center">
+                <div className="w-full border-t border-slate-200" />
+                <span className="absolute bg-white px-3 text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                  atau akses publik
+                </span>
+              </div>
+
+              <Link
+                to="/parent"
+                className="group relative flex items-center justify-between gap-3.5 rounded-2xl border border-slate-200/90 bg-linear-to-r from-slate-50/80 via-white to-blue-50/30 p-3.5 transition-all duration-200 hover:border-blue-300 hover:bg-white hover:shadow-[0_8px_24px_-6px_rgba(37,99,235,0.12)] active:scale-[0.99]"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 transition-colors duration-200 group-hover:bg-blue-600 group-hover:text-white">
+                    <Users size={18} />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-slate-900 transition-colors group-hover:text-blue-600">
+                        Portal Orang Tua & Wali
+                      </span>
+                      <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 border border-emerald-200/60">
+                        Tanpa Login Akun
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Pantau presensi harian, nilai tugas, rapor, & jadwal siswa
+                    </p>
+                  </div>
+                </div>
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-all duration-200 group-hover:translate-x-0.5 group-hover:bg-blue-50 group-hover:text-blue-600">
+                  <ChevronRight size={18} />
+                </div>
+              </Link>
+            </div>
+          )}
+
+          <Card className="mt-6 bg-slate-50 p-4 shadow-none">
+            <p className="text-xs leading-5 text-slate-500">
+              {isSuperAdminPortal
+                ? 'Portal ini hanya menerima akun superadmin appleEdu.'
+                : 'Setelah masuk, Anda akan diarahkan otomatis ke dashboard sesuai peran akun sekolah.'}
+            </p>
           </Card>
         </motion.div>
       </section>

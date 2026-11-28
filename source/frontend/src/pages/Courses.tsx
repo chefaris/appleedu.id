@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BookOpen, ChevronRight, Clock3, GraduationCap, Search } from 'lucide-react'
-import { Link, Navigate } from 'react-router'
+import { Link } from 'react-router'
 import AppShell from '@/components/layout/AppShell'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Badge, Card, Progress } from '@/components/ui'
@@ -10,14 +10,7 @@ import AdminClassroomMonitoring from '@/pages/AdminClassroomMonitoring'
 
 export default function Courses() {
   const { user } = useAuth()
-
-  if (user?.role === 'admin') {
-    return <AdminClassroomMonitoring />
-  }
-
-  if (user?.role === 'teacher') {
-    return <Navigate to="/teacher/classrooms" replace />
-  }
+  if (user?.role === 'admin') return <AdminClassroomMonitoring />
 
   const [items, setItems] = useState<Classroom[]>([])
   const [loading, setLoading] = useState(true)
@@ -26,6 +19,12 @@ export default function Courses() {
 
   useEffect(() => {
     let active = true
+    if (user?.role !== 'student') {
+      setLoading(false)
+      return () => {
+        active = false
+      }
+    }
 
     classroomApi.student.list()
       .then(result => {
@@ -41,7 +40,7 @@ export default function Courses() {
     return () => {
       active = false
     }
-  }, [])
+  }, [user?.role])
 
   const visibleItems = useMemo(() => {
     const query = search.trim().toLocaleLowerCase('id')
@@ -54,6 +53,17 @@ export default function Courses() {
       classroom.teaching_assignment?.teacher?.name,
     ].some(value => value?.toLocaleLowerCase('id').includes(query)))
   }, [items, search])
+
+  if (user?.role !== 'student') {
+    return (
+      <AppShell title="Kurikulum">
+        <PageHeader eyebrow="Kelas Digital" title="Kelas pembelajaran" description="Daftar kelas siswa hanya tersedia pada portal siswa." />
+        <Card className="p-6">
+          <p className="text-sm text-slate-600">Masuk sebagai siswa untuk melihat ruang belajar yang diikuti.</p>
+        </Card>
+      </AppShell>
+    )
+  }
 
   return (
     <AppShell title="Kelas Saya">
@@ -120,15 +130,11 @@ export default function Courses() {
       </div>
 
       {!loading && !error && visibleItems.length === 0 && (
-        <Card className="mt-5 border-dashed p-10 text-center shadow-none space-y-2">
-          <Clock3 className="mx-auto text-slate-300 w-8 h-8" />
-          <p className="mt-3 text-sm font-semibold">
-            {search ? 'Kelas tidak ditemukan' : 'Belum ada kelas aktif untuk tahun ajaran ini'}
-          </p>
-          <p className="text-xs text-slate-500 max-w-md mx-auto">
-            {search
-              ? 'Coba kata kunci lain.'
-              : 'Tahun ajaran baru sedang berjalan. Kelas dan materi akan otomatis muncul setelah Anda ditempatkan pada rombel baru dan guru memublikasikan kelas.'}
+        <Card className="mt-5 border-dashed p-10 text-center shadow-none">
+          <Clock3 className="mx-auto text-slate-300" />
+          <p className="mt-3 text-sm font-semibold">{search ? 'Kelas tidak ditemukan' : 'Belum ada kelas yang dipublikasikan'}</p>
+          <p className="mt-1 text-xs text-slate-500">
+            {search ? 'Coba kata kunci lain.' : 'Kelas akan muncul setelah guru memublikasikannya.'}
           </p>
         </Card>
       )}

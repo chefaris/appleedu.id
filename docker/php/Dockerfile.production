@@ -1,4 +1,10 @@
-FROM composer:2 AS vendor
+FROM php:8.4-cli-bookworm AS vendor
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends unzip \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 COPY source/backend/composer.json source/backend/composer.lock ./
@@ -8,6 +14,7 @@ RUN composer install \
     --no-interaction \
     --no-progress \
     --no-scripts \
+    --ignore-platform-req=ext-* \
     --optimize-autoloader
 
 COPY source/backend/ /app/
@@ -28,12 +35,14 @@ RUN apt-get update \
         libonig-dev \
         unzip \
         $PHPIZE_DEPS \
-    && docker-php-ext-install -j"$(nproc)" pdo_pgsql bcmath mbstring zip opcache \
-    && pecl install redis \
-    && docker-php-ext-enable redis \
+    && docker-php-ext-install -j2 pdo_pgsql bcmath mbstring zip opcache \
     && a2enmod rewrite headers expires \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN pecl install redis-6.2.0 \
+    && docker-php-ext-enable redis \
     && apt-get purge -y --auto-remove $PHPIZE_DEPS \
-    && rm -rf /var/lib/apt/lists/* /tmp/pear
+    && rm -rf /tmp/pear
 
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
 

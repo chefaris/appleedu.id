@@ -1,474 +1,556 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  Bell,
+  Calendar as CalendarIcon,
+  Check,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
-  FileQuestion,
-  Plus,
-  Bell,
-  CheckCircle2,
-  Circle,
-  Trash2,
-  Edit2,
   Clock,
+  FileQuestion,
+  Filter,
+  Megaphone,
+  Plus,
+  Trash2,
+  Users,
   X,
-  Calendar as CalendarIcon,
-  Check,
-  AlertCircle,
 } from 'lucide-react'
 import { Link } from 'react-router'
 import AppShell from '@/components/layout/AppShell'
-import { PageHeader } from '@/components/shared/PageHeader'
 import { Badge, Button, Card } from '@/components/ui'
 import { useAuth } from '@/features/auth/AuthContext'
 import { assignmentApi, type Assignment } from '@/features/assignment/api'
 import { quizApi, type Quiz } from '@/features/quiz/api'
 import { reminderApi, type PersonalReminder, type ReminderColor } from '@/features/calendar/api'
+import { classroomApi, type Classroom } from '@/features/classroom/api'
 
 type CalendarEvent = {
-  id: string | number
-  rawId?: number
+  id: number | string
   title: string
   subject: string
-  date: string
-  href?: string
-  kind: 'Tugas' | 'Kuis' | 'Pengingat'
+  date: string // "YYYY-MM-DD" or ISO string
   time?: string | null
+  href?: string
+  kind: 'Tugas' | 'Kuis' | 'Pengingat' | 'Pengumuman'
   color?: ReminderColor
   isCompleted?: boolean
   description?: string | null
+  isGlobal?: boolean
+  audience?: 'all' | 'teacher' | 'student'
+  creatorRole?: string | null
+  creatorName?: string | null
 }
 
 const weekdays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
 
-const colorStyles: Record<
-  ReminderColor,
-  {
-    border: string
-    bg: string
-    text: string
-    dot: string
-    badgeTone: 'blue' | 'green' | 'amber' | 'red' | 'slate'
-    label: string
-  }
-> = {
-  blue: {
-    border: 'border-blue-500',
-    bg: 'bg-blue-50',
-    text: 'text-blue-800',
-    dot: 'bg-blue-500',
-    badgeTone: 'blue',
-    label: 'Biru (Umum)',
-  },
-  emerald: {
-    border: 'border-emerald-500',
-    bg: 'bg-emerald-50',
-    text: 'text-emerald-800',
-    dot: 'bg-emerald-500',
-    badgeTone: 'green',
-    label: 'Hijau (Praktik / Selesai)',
-  },
-  amber: {
-    border: 'border-amber-500',
-    bg: 'bg-amber-50',
-    text: 'text-amber-800',
-    dot: 'bg-amber-500',
-    badgeTone: 'amber',
-    label: 'Kuning (Penting)',
-  },
-  purple: {
-    border: 'border-purple-500',
-    bg: 'bg-purple-50',
-    text: 'text-purple-800',
-    dot: 'bg-purple-500',
-    badgeTone: 'slate',
-    label: 'Ungu (Materi / Diskusi)',
-  },
-  rose: {
-    border: 'border-rose-500',
-    bg: 'bg-rose-50',
-    text: 'text-rose-800',
-    dot: 'bg-rose-500',
-    badgeTone: 'red',
-    label: 'Merah (Ujian / Kritis)',
-  },
+const colorStyles: Record<ReminderColor, { dot: string; bg: string; text: string; border: string; ring: string }> = {
+  indigo: { dot: 'bg-indigo-600', bg: 'bg-indigo-50', text: 'text-indigo-800', border: 'border-indigo-200', ring: 'ring-indigo-400' },
+  blue: { dot: 'bg-blue-500', bg: 'bg-blue-50', text: 'text-blue-700', border: 'border-blue-200', ring: 'ring-blue-400' },
+  emerald: { dot: 'bg-emerald-500', bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200', ring: 'ring-emerald-400' },
+  amber: { dot: 'bg-amber-500', bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200', ring: 'ring-amber-400' },
+  purple: { dot: 'bg-purple-500', bg: 'bg-purple-50', text: 'text-purple-700', border: 'border-purple-200', ring: 'ring-purple-400' },
+  rose: { dot: 'bg-rose-500', bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200', ring: 'ring-rose-400' },
 }
 
 export default function Calendar() {
   const { user } = useAuth()
+  const isAdmin = user?.role === 'admin'
+  const isTeacher = user?.role === 'teacher'
+
   const [month, setMonth] = useState(() => startOfMonth(new Date()))
-  const [academicEvents, setAcademicEvents] = useState<CalendarEvent[]>([])
-  const [reminders, setReminders] = useState<PersonalReminder[]>([])
+  const [selectedDate, setSelectedDate] = useState(() => dateKey(new Date()))
+
+  const [events, setEvents] = useState<CalendarEvent[]>([])
+  const [classrooms, setClassrooms] = useState<Classroom[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  // Modal & Form State
-  const [selectedDate, setSelectedDate] = useState<Date | null>(null)
+  // Filter state
+  const [selectedClass, setSelectedClass] = useState<string>('all')
+  const [selectedKind, setSelectedKind] = useState<'all' | 'Pengumuman' | 'Tugas' | 'Kuis' | 'Pengingat'>('all')
+
+  // Modal tambah agenda / pengingat state
   const [isModalOpen, setIsModalOpen] = useState(false)
-  const [isFormOpen, setIsFormOpen] = useState(false)
-  const [editingReminder, setEditingReminder] = useState<PersonalReminder | null>(null)
   const [formTitle, setFormTitle] = useState('')
+  const [formDate, setFormDate] = useState(selectedDate)
   const [formTime, setFormTime] = useState('')
-  const [formColor, setFormColor] = useState<ReminderColor>('blue')
+  const [formColor, setFormColor] = useState<ReminderColor>(isAdmin ? 'indigo' : 'blue')
   const [formDesc, setFormDesc] = useState('')
-  const [savingReminder, setSavingReminder] = useState(false)
-  const [formError, setFormError] = useState('')
+  const [formIsGlobal, setFormIsGlobal] = useState(isAdmin)
+  const [formAudience, setFormAudience] = useState<'all' | 'teacher' | 'student'>('all')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [modalError, setModalError] = useState('')
 
-  // Sidebar Filter Tab
-  const [sidebarTab, setSidebarTab] = useState<'all' | 'academic' | 'reminders'>('all')
-
-  // Load assignments and quizzes
-  useEffect(() => {
-    let active = true
-
-    async function loadAcademicEvents() {
-      setLoading(true)
-      setError('')
-      try {
-        const [assignmentResult, quizResult] =
-          user?.role === 'teacher'
-            ? await Promise.all([assignmentApi.teacher.list(), quizApi.teacher.list()])
-            : await Promise.all([assignmentApi.student.list(), quizApi.student.list()])
-
-        if (!active) return
-
-        const formattedAssignments: CalendarEvent[] = assignmentResult.data
-          .filter((assignment: Assignment) => Boolean(assignment.due_at))
-          .map((assignment: Assignment) => ({
-            id: `assignment-${assignment.id}`,
-            rawId: assignment.id,
-            title: assignment.title,
-            subject:
-              assignment.classroom?.teaching_assignment?.subject?.name ??
-              assignment.classroom?.title ??
-              'Kelas',
-            date: assignment.due_at!,
-            href:
-              user?.role === 'teacher'
-                ? `/teacher/assignments/${assignment.id}`
-                : `/assignments/${assignment.id}`,
-            kind: 'Tugas' as const,
-          }))
-
-        const formattedQuizzes: CalendarEvent[] = quizResult.data
-          .filter((quiz: Quiz) => Boolean(quiz.closes_at))
-          .map((quiz: Quiz) => ({
-            id: `quiz-${quiz.id}`,
-            rawId: quiz.id,
-            title: quiz.title,
-            subject:
-              quiz.classroom?.teaching_assignment?.subject?.name ??
-              quiz.classroom?.title ??
-              'Kelas',
-            date: quiz.closes_at!,
-            href: user?.role === 'teacher' ? `/teacher/quizzes/${quiz.id}` : `/quiz/${quiz.id}`,
-            kind: 'Kuis' as const,
-          }))
-
-        setAcademicEvents([...formattedAssignments, ...formattedQuizzes])
-      } catch (cause) {
-        if (active) setError(cause instanceof Error ? cause.message : 'Gagal memuat agenda.')
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-
-    if (user?.role === 'student' || user?.role === 'teacher') {
-      void loadAcademicEvents()
-    } else {
-      setAcademicEvents([])
-      setLoading(false)
-    }
-
-    return () => {
-      active = false
-    }
-  }, [user?.role])
-
-  // Load reminders
-  const loadReminders = async () => {
+  // Load all events (assignments, quizzes, personal reminders, announcements)
+  async function loadData() {
+    setLoading(true)
+    setError('')
     try {
-      const result = await reminderApi.list()
-      setReminders(result.data)
-    } catch {
-      // Ignored silently or fallback to empty
+      const [assignmentResult, quizResult, reminderResult, classroomResult] = await Promise.all([
+        isAdmin
+          ? Promise.resolve({ data: [] as Assignment[] })
+          : isTeacher
+          ? assignmentApi.teacher.list()
+          : assignmentApi.student.list(),
+        isAdmin
+          ? Promise.resolve({ data: [] as Quiz[] })
+          : isTeacher
+          ? quizApi.teacher.list()
+          : quizApi.student.list(),
+        reminderApi.list().catch(() => ({ data: [] as PersonalReminder[] })),
+        isAdmin
+          ? Promise.resolve({ data: [] as Classroom[] })
+          : isTeacher
+          ? classroomApi.teacher.list().catch(() => ({ data: [] }))
+          : classroomApi.student.list().catch(() => ({ data: [] })),
+      ])
+
+      setClassrooms(classroomResult.data ?? [])
+
+      const assignmentEvents: CalendarEvent[] = (assignmentResult.data ?? [])
+        .filter((assignment: Assignment) => Boolean(assignment.due_at))
+        .map((assignment: Assignment) => {
+          const rawSubject = assignment.classroom?.teaching_assignment?.subject?.name ?? assignment.classroom?.title ?? 'Kelas'
+          return {
+            id: `assignment-${assignment.id}`,
+            title: assignment.title,
+            subject: rawSubject,
+            date: assignment.due_at!.substring(0, 10),
+            time: formatTimeOnly(assignment.due_at!),
+            href: isTeacher ? `/teacher/assignments/${assignment.id}` : `/assignments/${assignment.id}`,
+            kind: 'Tugas' as const,
+          }
+        })
+
+      const quizEvents: CalendarEvent[] = (quizResult.data ?? [])
+        .filter((quiz: Quiz) => Boolean(quiz.closes_at))
+        .map((quiz: Quiz) => {
+          const rawSubject = quiz.classroom?.teaching_assignment?.subject?.name ?? quiz.classroom?.title ?? 'Kelas'
+          return {
+            id: `quiz-${quiz.id}`,
+            title: quiz.title,
+            subject: rawSubject,
+            date: quiz.closes_at!.substring(0, 10),
+            time: formatTimeOnly(quiz.closes_at!),
+            href: isTeacher ? `/teacher/quizzes/${quiz.id}` : `/quiz/${quiz.id}`,
+            kind: 'Kuis' as const,
+          }
+        })
+
+      const reminderEvents: CalendarEvent[] = (reminderResult.data ?? []).map((rem: PersonalReminder) => {
+        const isGlobal = Boolean(rem.is_global)
+        const audienceLabel =
+          rem.audience === 'teacher'
+            ? 'Khusus Dewan Guru'
+            : rem.audience === 'student'
+            ? 'Khusus Seluruh Siswa'
+            : 'Pengumuman Resmi Sekolah'
+
+        return {
+          id: `reminder-${rem.id}`,
+          title: rem.title,
+          subject: isGlobal ? audienceLabel : rem.description || 'Pengingat Pribadi',
+          date: rem.reminder_date,
+          time: rem.reminder_time,
+          kind: isGlobal ? ('Pengumuman' as const) : ('Pengingat' as const),
+          color: rem.color || (isGlobal ? 'indigo' : 'blue'),
+          isCompleted: rem.is_completed,
+          description: rem.description,
+          isGlobal,
+          audience: rem.audience,
+          creatorRole: rem.creator_role,
+          creatorName: rem.user?.name,
+        }
+      })
+
+      setEvents([...assignmentEvents, ...quizEvents, ...reminderEvents])
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Gagal memuat agenda.')
+    } finally {
+      setLoading(false)
     }
   }
 
   useEffect(() => {
-    if (user?.role === 'student' || user?.role === 'teacher') {
-      void loadReminders()
+    if (user?.role) {
+      void loadData()
+    } else {
+      setEvents([])
+      setLoading(false)
     }
   }, [user?.role])
 
-  // Combine academic events with personal reminders
-  const allEvents = useMemo<CalendarEvent[]>(() => {
-    const reminderEvents: CalendarEvent[] = reminders.map((r) => ({
-      id: `reminder-${r.id}`,
-      rawId: r.id,
-      title: r.title,
-      subject: r.description ? r.description : 'Pengingat Pribadi',
-      date: r.reminder_time ? `${r.reminder_date}T${r.reminder_time}:00` : `${r.reminder_date}T00:00:00`,
-      kind: 'Pengingat' as const,
-      time: r.reminder_time,
-      color: r.color,
-      isCompleted: r.is_completed,
-      description: r.description,
-    }))
+  // Extract unique classroom names for filtering
+  const availableClasses = useMemo(() => {
+    const names = new Set<string>()
+    classrooms.forEach(c => {
+      const name = c.teaching_assignment?.subject?.name ?? c.title
+      if (name) names.add(name)
+    })
+    events.forEach(e => {
+      if (e.kind !== 'Pengingat' && e.kind !== 'Pengumuman' && e.subject) names.add(e.subject)
+    })
+    return Array.from(names).sort()
+  }, [classrooms, events])
 
-    return [...academicEvents, ...reminderEvents]
-  }, [academicEvents, reminders])
+  // Filtered events
+  const filteredEvents = useMemo(() => {
+    return events.filter(e => {
+      if (selectedKind !== 'all' && e.kind !== selectedKind) return false
+      if (selectedClass !== 'all' && e.kind !== 'Pengingat' && e.kind !== 'Pengumuman' && e.subject !== selectedClass) return false
+      return true
+    })
+  }, [events, selectedKind, selectedClass])
 
+  // Calendar cells
   const cells = useMemo(() => monthCells(month), [month])
 
+  // Group events by day key
   const eventsByDay = useMemo(() => {
     const grouped = new Map<string, CalendarEvent[]>()
-    for (const event of allEvents) {
-      const key = dateKey(new Date(event.date))
+    for (const event of filteredEvents) {
+      const key = event.date.substring(0, 10)
       grouped.set(key, [...(grouped.get(key) ?? []), event])
     }
     return grouped
-  }, [allEvents])
+  }, [filteredEvents])
 
+  // Selected date events
+  const selectedDateEvents = useMemo(() => {
+    return filteredEvents.filter(event => event.date.substring(0, 10) === selectedDate)
+  }, [filteredEvents, selectedDate])
+
+  // Upcoming events (5 nearest future items)
   const upcomingEvents = useMemo(() => {
-    return allEvents
-      .filter((event) => {
-        if (sidebarTab === 'academic' && event.kind === 'Pengingat') return false
-        if (sidebarTab === 'reminders' && event.kind !== 'Pengingat') return false
-        // Filter future or today
-        const eventTime = new Date(event.date).getTime()
-        const todayStart = new Date().setHours(0, 0, 0, 0)
-        return eventTime >= todayStart
-      })
-      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-      .slice(0, 8)
-  }, [allEvents, sidebarTab])
+    const todayStr = dateKey(new Date())
+    return filteredEvents
+      .filter(event => event.date.substring(0, 10) >= todayStr && !event.isCompleted)
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(0, 5)
+  }, [filteredEvents])
 
   function moveMonth(offset: number) {
-    setMonth((current) => new Date(current.getFullYear(), current.getMonth() + offset, 1))
+    setMonth(current => new Date(current.getFullYear(), current.getMonth() + offset, 1))
   }
 
-  // Open modal for a specific day
-  const handleSelectDate = (date: Date) => {
-    setSelectedDate(date)
-    setIsModalOpen(true)
-    setIsFormOpen(false)
-    setEditingReminder(null)
-    setFormError('')
-  }
-
-  // Open form to create or edit reminder
-  const handleStartCreateReminder = () => {
-    setEditingReminder(null)
+  function handleOpenCreateModal(presetDate?: string) {
     setFormTitle('')
+    setFormDate(presetDate || selectedDate)
     setFormTime('')
-    setFormColor('blue')
+    setFormColor(isAdmin ? 'indigo' : 'blue')
     setFormDesc('')
-    setFormError('')
-    setIsFormOpen(true)
+    setFormIsGlobal(isAdmin)
+    setFormAudience('all')
+    setModalError('')
+    setIsModalOpen(true)
   }
 
-  const handleStartEditReminder = (reminder: PersonalReminder) => {
-    setEditingReminder(reminder)
-    setFormTitle(reminder.title)
-    setFormTime(reminder.reminder_time ?? '')
-    setFormColor(reminder.color)
-    setFormDesc(reminder.description ?? '')
-    setFormError('')
-    setIsFormOpen(true)
-  }
-
-  // Save Reminder
-  const handleSaveReminder = async (e: React.FormEvent) => {
+  async function handleSaveReminder(e: React.FormEvent) {
     e.preventDefault()
     if (!formTitle.trim()) {
-      setFormError('Judul pengingat wajib diisi.')
+      setModalError('Judul agenda wajib diisi.')
       return
     }
-    if (!selectedDate) return
+    if (!formDate) {
+      setModalError('Tanggal agenda wajib dipilih.')
+      return
+    }
 
-    setSavingReminder(true)
-    setFormError('')
+    setIsSubmitting(true)
+    setModalError('')
     try {
-      const formattedDate = dateKey(selectedDate)
-      if (editingReminder) {
-        await reminderApi.update(editingReminder.id, {
-          title: formTitle.trim(),
-          description: formDesc.trim() || null,
-          reminder_date: formattedDate,
-          reminder_time: formTime.trim() || null,
-          color: formColor,
-        })
-      } else {
-        await reminderApi.create({
-          title: formTitle.trim(),
-          description: formDesc.trim() || null,
-          reminder_date: formattedDate,
-          reminder_time: formTime.trim() || null,
-          color: formColor,
-        })
+      const res = await reminderApi.create({
+        title: formTitle.trim(),
+        description: formDesc.trim() || null,
+        reminder_date: formDate,
+        reminder_time: formTime || null,
+        color: formColor,
+        is_global: isAdmin ? formIsGlobal : false,
+        audience: isAdmin && formIsGlobal ? formAudience : 'all',
+      })
+
+      const newRem = res.data
+      const isGlobal = Boolean(newRem.is_global)
+      const audienceLabel =
+        newRem.audience === 'teacher'
+          ? 'Khusus Dewan Guru'
+          : newRem.audience === 'student'
+          ? 'Khusus Seluruh Siswa'
+          : 'Pengumuman Resmi Sekolah'
+
+      const newEvent: CalendarEvent = {
+        id: `reminder-${newRem.id}`,
+        title: newRem.title,
+        subject: isGlobal ? audienceLabel : newRem.description || 'Pengingat Pribadi',
+        date: newRem.reminder_date,
+        time: newRem.reminder_time,
+        kind: isGlobal ? 'Pengumuman' : 'Pengingat',
+        color: newRem.color,
+        isCompleted: newRem.is_completed,
+        description: newRem.description,
+        isGlobal,
+        audience: newRem.audience,
+        creatorRole: newRem.creator_role,
+        creatorName: newRem.user?.name,
       }
-      await loadReminders()
-      setIsFormOpen(false)
-      setEditingReminder(null)
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Gagal menyimpan pengingat.')
+
+      setEvents(prev => [...prev, newEvent])
+      setIsModalOpen(false)
+      setSelectedDate(newRem.reminder_date)
+    } catch (cause) {
+      setModalError(cause instanceof Error ? cause.message : 'Gagal menyimpan agenda.')
     } finally {
-      setSavingReminder(false)
+      setIsSubmitting(false)
     }
   }
 
-  // Toggle Reminder completion
-  const handleToggleReminder = async (id: number, currentCompleted: boolean) => {
+  async function handleToggleComplete(event: CalendarEvent) {
+    if (event.kind !== 'Pengingat' && event.kind !== 'Pengumuman') return
+    // Non-admin cannot complete/alter global announcements
+    if (event.isGlobal && !isAdmin) return
+
+    const rawId = Number(String(event.id).replace('reminder-', ''))
+    if (!rawId) return
+
+    const nextState = !event.isCompleted
+    setEvents(prev =>
+      prev.map(e => (e.id === event.id ? { ...e, isCompleted: nextState } : e))
+    )
+
     try {
-      await reminderApi.update(id, { is_completed: !currentCompleted })
-      setReminders((prev) =>
-        prev.map((r) => (r.id === id ? { ...r, is_completed: !currentCompleted } : r))
+      await reminderApi.update(rawId, { is_completed: nextState })
+    } catch {
+      // Revert on error
+      setEvents(prev =>
+        prev.map(e => (e.id === event.id ? { ...e, isCompleted: !nextState } : e))
       )
-    } catch {
-      // Revert if error
-      void loadReminders()
     }
   }
 
-  // Delete Reminder
-  const handleDeleteReminder = async (id: number) => {
-    if (!window.confirm('Yakin ingin menghapus pengingat ini?')) return
+  async function handleDeleteReminder(event: CalendarEvent) {
+    if (event.kind !== 'Pengingat' && event.kind !== 'Pengumuman') return
+    // Non-admin cannot delete global announcements
+    if (event.isGlobal && !isAdmin) return
+
+    const rawId = Number(String(event.id).replace('reminder-', ''))
+    if (!rawId) return
+
+    const confirmMsg = event.isGlobal
+      ? `Hapus Pengumuman Sekolah "${event.title}"?\nPengumuman ini akan ditarik dari kalender seluruh guru dan siswa.`
+      : `Hapus pengingat "${event.title}"?`
+
+    if (!window.confirm(confirmMsg)) return
+
+    setEvents(prev => prev.filter(e => e.id !== event.id))
     try {
-      await reminderApi.remove(id)
-      setReminders((prev) => prev.filter((r) => r.id !== id))
-    } catch {
-      void loadReminders()
+      await reminderApi.remove(rawId)
+    } catch (cause) {
+      alert('Gagal menghapus: ' + (cause instanceof Error ? cause.message : 'Error'))
+      void loadData()
     }
   }
 
-  const selectedDateKey = selectedDate ? dateKey(selectedDate) : ''
-  const selectedDayEvents = selectedDateKey ? eventsByDay.get(selectedDateKey) ?? [] : []
-  const selectedDayAcademic = selectedDayEvents.filter((e) => e.kind !== 'Pengingat')
-  const selectedDayReminders = selectedDateKey
-    ? reminders.filter((r) => r.reminder_date === selectedDateKey)
-    : []
+  const kindOptions = useMemo(() => {
+    if (isAdmin) {
+      return ['all', 'Pengumuman', 'Pengingat'] as const
+    }
+    return ['all', 'Pengumuman', 'Tugas', 'Kuis', 'Pengingat'] as const
+  }, [isAdmin])
 
   return (
-    <AppShell title="Kalender Belajar">
-      <PageHeader
-        eyebrow="Perencana akademik"
-        title="Kalender Belajar & Agenda"
-        description="Pantau deadline tugas, kuis, serta buat pengingat kegiatan mandiri dengan mengklik tanggal di kalender."
-      />
+    <AppShell title={isAdmin ? 'Agenda Sekolah' : 'Kalender Belajar'}>
+      {/* Page Header */}
+      <div className="mb-4 flex items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">
+            {isAdmin ? 'Agenda & Kalender Sekolah' : 'Kalender & Agenda Belajar'}
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-500">
+            {isAdmin
+              ? 'Kelola pengumuman agenda resmi sekolah yang disiarkan ke kalender seluruh dewan guru & siswa.'
+              : 'Pantau pengumuman resmi sekolah, deadline tugas, kuis, serta pengingat agenda Anda.'}
+          </p>
+        </div>
+        <Button
+          onClick={() => handleOpenCreateModal(selectedDate)}
+          className="flex h-8 shrink-0 items-center gap-1.5 px-3 text-xs font-semibold shadow-xs bg-indigo-600 hover:bg-indigo-700 text-white"
+        >
+          <Plus size={14} />
+          <span>{isAdmin ? 'Tambah Agenda / Pengumuman' : 'Tambah Pengingat'}</span>
+        </Button>
+      </div>
 
       {error && (
-        <div
-          role="alert"
-          className="mb-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-        >
+        <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
           {error}
         </div>
       )}
-      {user?.role !== 'student' && user?.role !== 'teacher' && (
-        <div className="mb-5 rounded-xl border border-blue-100 bg-blue-50 p-3 text-sm text-blue-800">
-          Agenda kalender interaktif tersedia pada portal siswa dan guru.
-        </div>
-      )}
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-        {/* Main Calendar Card */}
-        <Card className="overflow-hidden p-0 shadow-xs border border-slate-200/80">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 bg-white">
+      {/* Filter Toolbar */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+            <Filter size={14} className="text-slate-400" />
+            Filter:
+          </span>
+
+          {/* Filter Pills */}
+          <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-0.5 text-xs">
+            {kindOptions.map(kind => {
+              const active = selectedKind === kind
+              const count =
+                kind === 'all'
+                  ? events.length
+                  : events.filter(e => e.kind === kind).length
+
+              return (
+                <button
+                  key={kind}
+                  type="button"
+                  onClick={() => setSelectedKind(kind)}
+                  className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition-all ${
+                    active
+                      ? 'bg-white font-semibold text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <span>{kind === 'all' ? 'Semua' : kind}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+                      active ? 'bg-slate-100 text-slate-700' : 'bg-slate-200/60 text-slate-500'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Classroom Selector */}
+          {availableClasses.length > 0 && (
+            <select
+              value={selectedClass}
+              onChange={e => setSelectedClass(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-blue-500 focus:bg-white focus:outline-hidden"
+              aria-label="Pilih kelas"
+            >
+              <option value="all">Semua Kelas & Mapel</option>
+              {availableClasses.map(cls => (
+                <option key={cls} value={cls}>
+                  {cls}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+
+        <div className="flex items-center gap-3 text-xs text-slate-500">
+          <span className="inline-flex items-center gap-1.5 font-medium">
+            <span className="h-2 w-2 rounded-full bg-indigo-600" /> Pengumuman Resmi
+          </span>
+          {!isAdmin && (
+            <>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-blue-500" /> Tugas
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-purple-500" /> Kuis
+              </span>
+            </>
+          )}
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-amber-500" /> Pengingat Pribadi
+          </span>
+        </div>
+      </div>
+
+      {/* Main 2-Column Responsive Workspace */}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(330px,1fr)] xl:grid-cols-[minmax(0,1.4fr)_380px]">
+        {/* Left Column: Compact Monthly Calendar Grid */}
+        <Card className="overflow-hidden p-0 shadow-sm">
+          {/* Calendar Month Header */}
+          <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/50 px-4 py-3 sm:px-5">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-[.14em] text-slate-400">
-                Agenda Akademik & Kegiatan
-              </p>
-              <h2 className="mt-0.5 text-base font-bold capitalize text-slate-800">
+              <p className="text-[10px] font-bold uppercase tracking-[.14em] text-slate-400">Kalender Bulanan</p>
+              <h2 className="text-base font-bold capitalize text-slate-800">
                 {new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(month)}
               </h2>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <Button
                 variant="secondary"
                 size="icon"
                 aria-label="Bulan sebelumnya"
                 onClick={() => moveMonth(-1)}
+                className="h-8 w-8"
               >
-                <ChevronLeft size={16} />
+                <ChevronLeft size={15} />
               </Button>
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => setMonth(startOfMonth(new Date()))}
+                onClick={() => {
+                  const now = new Date()
+                  setMonth(startOfMonth(now))
+                  setSelectedDate(dateKey(now))
+                }}
+                className="h-8 px-2.5 text-xs font-semibold"
               >
-                Hari ini
+                Hari Ini
               </Button>
               <Button
                 variant="secondary"
                 size="icon"
                 aria-label="Bulan berikutnya"
                 onClick={() => moveMonth(1)}
+                className="h-8 w-8"
               >
-                <ChevronRight size={16} />
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                className="ml-2 gap-1.5"
-                onClick={() => handleSelectDate(new Date())}
-              >
-                <Plus size={15} />
-                <span>Buat Pengingat</span>
+                <ChevronRight size={15} />
               </Button>
             </div>
           </div>
 
-          <div className="flex items-center justify-end border-b border-slate-100 bg-slate-50/80 px-5 py-2">
-            <div className="flex flex-wrap items-center justify-end gap-3 text-[11px] font-semibold text-slate-500">
-              <span className="flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-blue-600" /> Tugas
-              </span>
-              <span className="flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-purple-600" /> Kuis
-              </span>
-              <span className="flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" /> Pengingat
-              </span>
-            </div>
-          </div>
-
-          {/* Calendar Grid */}
-          <div className="scrollbar-thin overflow-x-auto">
-            <div className="min-w-[700px]">
-              <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50/80">
-                {weekdays.map((day) => (
+          {/* Calendar Grid Container */}
+          <div className="w-full overflow-hidden">
+            <div className="w-full">
+              {/* Day Name Headers */}
+              <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50 text-center">
+                {weekdays.map(day => (
                   <div
                     key={day}
-                    className="border-r border-slate-100 px-3 py-2.5 text-center text-[10px] font-bold uppercase tracking-[.12em] text-slate-500 last:border-r-0"
+                    className="border-r border-slate-100 py-2 text-[10px] font-bold uppercase tracking-[.1em] text-slate-400 last:border-r-0"
                   >
                     {day}
                   </div>
                 ))}
               </div>
+
+              {/* Day Cells Grid */}
               <div className="grid grid-cols-7">
-                {cells.map((day) => {
+                {cells.map(day => {
                   const key = dateKey(day)
                   const dayEvents = eventsByDay.get(key) ?? []
                   const isCurrentMonth = day.getMonth() === month.getMonth()
                   const isToday = key === dateKey(new Date())
-                  const isSelected = selectedDate && key === dateKey(selectedDate)
+                  const isSelected = key === selectedDate
 
                   return (
-                    <div
+                    <button
                       key={key}
-                      onClick={() => handleSelectDate(day)}
-                      className={`group relative min-h-[116px] cursor-pointer border-b border-r border-slate-100 p-2 transition-all hover:bg-blue-50/40 last:border-r-0 ${
-                        isCurrentMonth ? 'bg-white' : 'bg-slate-50/50'
-                      } ${isToday ? 'bg-blue-50/30' : ''} ${
-                        isSelected ? 'ring-2 ring-inset ring-blue-500 bg-blue-50/40' : ''
-                      }`}
+                      type="button"
+                      onClick={() => setSelectedDate(key)}
+                      className={`group relative flex min-h-[58px] flex-col border-b border-r border-slate-100 p-1.5 text-left transition-colors last:border-r-0 sm:min-h-[64px] ${
+                        !isCurrentMonth ? 'bg-slate-50/40 text-slate-300' : 'bg-white hover:bg-slate-50/80'
+                      } ${isSelected ? 'bg-blue-50/70 ring-2 ring-blue-500 ring-inset' : ''}`}
                     >
                       <div className="flex items-center justify-between">
                         <span
-                          className={`grid h-6 w-6 place-items-center rounded-lg text-[10px] font-bold ${
+                          className={`grid h-6 w-6 place-items-center rounded-lg text-xs font-semibold transition-all ${
                             isToday
                               ? 'bg-blue-600 text-white shadow-xs'
+                              : isSelected
+                              ? 'bg-blue-200 text-blue-900 font-bold'
                               : isCurrentMonth
                               ? 'text-slate-700'
                               : 'text-slate-300'
@@ -476,489 +558,581 @@ export default function Calendar() {
                         >
                           {day.getDate()}
                         </span>
-                        {/* Hover hint plus icon */}
-                        <span className="rounded p-0.5 text-slate-400 opacity-0 transition-opacity group-hover:opacity-100 group-hover:text-blue-600 hover:bg-blue-100/50">
-                          <Plus size={13} />
-                        </span>
-                      </div>
 
-                      {/* Events badges */}
-                      <div className="mt-1.5 space-y-1">
-                        {dayEvents.slice(0, 3).map((event) => {
-                          if (event.kind === 'Pengingat') {
-                            const cStyle = colorStyles[event.color ?? 'blue']
-                            return (
-                              <div
-                                key={event.id}
-                                title={`Pengingat: ${event.title}${event.time ? ` (${event.time})` : ''}`}
-                                className={`flex items-center gap-1 truncate rounded-md border-l-2 px-1.5 py-1 text-[9px] font-semibold transition-all ${
-                                  event.isCompleted
-                                    ? 'border-slate-300 bg-slate-100/80 text-slate-400 line-through'
-                                    : `${cStyle.border} ${cStyle.bg} ${cStyle.text}`
-                                }`}
-                              >
-                                <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${event.isCompleted ? 'bg-slate-400' : cStyle.dot}`} />
-                                <span className="truncate">{event.title}</span>
-                              </div>
-                            )
-                          }
-
-                          return (
-                            <Link
-                              key={event.id}
-                              to={event.href ?? '#'}
-                              onClick={(e) => e.stopPropagation()}
-                              title={`${event.kind}: ${event.title}`}
-                              className={`block truncate rounded-md border-l-2 px-1.5 py-1 text-[9px] font-semibold transition-all ${
-                                event.kind === 'Tugas'
-                                  ? 'border-blue-600 bg-blue-50 text-blue-800 hover:bg-blue-100'
-                                  : 'border-purple-600 bg-purple-50 text-purple-800 hover:bg-purple-100'
-                              }`}
-                            >
-                              {event.title}
-                            </Link>
-                          )
-                        })}
-                        {dayEvents.length > 3 && (
-                          <span className="block px-1 text-[9px] font-semibold text-slate-500">
-                            +{dayEvents.length - 3} lainnya...
+                        {dayEvents.length > 0 && (
+                          <span className="text-[10px] font-bold text-slate-400">
+                            {dayEvents.length}
                           </span>
                         )}
                       </div>
-                    </div>
+
+                      {/* Event Dots / Compact Mini Bar */}
+                      <div className="mt-1 flex flex-1 flex-col justify-end gap-0.5 overflow-hidden">
+                        {dayEvents.slice(0, 1).map(ev => {
+                          const isDone = ev.isCompleted
+                          const remStyle = colorStyles[ev.color ?? 'amber'] || colorStyles.amber
+                          const colorClass =
+                            ev.kind === 'Pengumuman' || ev.isGlobal
+                              ? 'bg-indigo-100 text-indigo-900 border-l-2 border-indigo-600 font-semibold'
+                              : ev.kind === 'Tugas'
+                              ? 'bg-blue-100 text-blue-800 border-l-2 border-blue-600'
+                              : ev.kind === 'Kuis'
+                              ? 'bg-purple-100 text-purple-800 border-l-2 border-purple-600'
+                              : `${remStyle.bg} ${remStyle.text} border-l-2 ${remStyle.dot.replace('bg-', 'border-')}`
+
+                          return (
+                            <div
+                              key={ev.id}
+                              className={`truncate rounded-sm px-1 py-0.5 text-[9px] font-medium leading-tight ${colorClass} ${
+                                isDone ? 'line-through opacity-60' : ''
+                              }`}
+                            >
+                              {ev.title}
+                            </div>
+                          )
+                        })}
+
+                        {dayEvents.length > 1 && (
+                          <div className="flex items-center gap-1 px-0.5">
+                            <span className="text-[9px] font-semibold text-slate-400">
+                              +{dayEvents.length - 1} lagi
+                            </span>
+                            <div className="flex gap-0.5">
+                              {dayEvents.slice(1, 4).map(ev => {
+                                const dotColor =
+                                  ev.kind === 'Pengumuman' || ev.isGlobal
+                                    ? 'bg-indigo-600'
+                                    : ev.kind === 'Tugas'
+                                    ? 'bg-blue-500'
+                                    : ev.kind === 'Kuis'
+                                    ? 'bg-purple-500'
+                                    : colorStyles[ev.color ?? 'amber']?.dot || 'bg-amber-500'
+                                return <span key={ev.id} className={`h-1.5 w-1.5 rounded-full ${dotColor}`} />
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </button>
                   )
                 })}
               </div>
             </div>
           </div>
+
           {loading && (
-            <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
-              Memuat data kalender...
-            </p>
+            <div className="border-t border-slate-100 px-4 py-2.5 text-center text-xs text-slate-500">
+              Memuat data agenda & kegiatan...
+            </div>
           )}
         </Card>
 
-        {/* Sidebar: Upcoming Deadlines & Reminders */}
-        <aside>
-          <Card className="p-5 shadow-xs border border-slate-200/80">
+        {/* Right Column: Selected Day Details + Upcoming Deadlines */}
+        <div className="flex flex-col gap-4">
+          {/* Card 1: Agenda Tanggal Terpilih */}
+          <Card className="flex flex-col p-4 shadow-sm">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[.14em] text-slate-400">
-                  Agenda Mendatang
+                  Agenda Tanggal Terpilih
                 </p>
-                <h2 className="mt-0.5 text-base font-bold text-slate-800">Daftar Terdekat</h2>
+                <h3 className="text-sm font-bold text-slate-800">
+                  {formatFullDate(selectedDate)}
+                </h3>
               </div>
               <Button
                 variant="secondary"
                 size="sm"
-                className="gap-1 text-xs"
-                onClick={() => handleSelectDate(new Date())}
+                onClick={() => handleOpenCreateModal(selectedDate)}
+                className="h-7 gap-1 px-2 text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50"
               >
                 <Plus size={13} />
-                <span>Tambah</span>
+                <span>{isAdmin ? 'Tambah Agenda' : 'Pengingat'}</span>
               </Button>
             </div>
 
-            {/* Filter Tabs */}
-            <div className="mt-3 flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
-              <button
-                type="button"
-                onClick={() => setSidebarTab('all')}
-                className={`flex-1 rounded-md py-1.5 transition-colors ${
-                  sidebarTab === 'all'
-                    ? 'bg-white text-blue-700 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Semua
-              </button>
-              <button
-                type="button"
-                onClick={() => setSidebarTab('academic')}
-                className={`flex-1 rounded-md py-1.5 transition-colors ${
-                  sidebarTab === 'academic'
-                    ? 'bg-white text-blue-700 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Tugas/Kuis
-              </button>
-              <button
-                type="button"
-                onClick={() => setSidebarTab('reminders')}
-                className={`flex-1 rounded-md py-1.5 transition-colors ${
-                  sidebarTab === 'reminders'
-                    ? 'bg-white text-blue-700 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Pengingat
-              </button>
-            </div>
+            {/* List Events on Selected Date */}
+            <div className="mt-3 max-h-[290px] space-y-2 overflow-y-auto pr-1 scrollbar-thin">
+              {selectedDateEvents.length > 0 ? (
+                selectedDateEvents.map(event => {
+                  const isAnnouncement = event.kind === 'Pengumuman' || event.isGlobal
+                  const isReminder = event.kind === 'Pengingat'
+                  const isDone = Boolean(event.isCompleted)
+                  const remStyle = colorStyles[event.color ?? 'amber'] || colorStyles.amber
 
-            <div className="mt-3 divide-y divide-slate-100">
-              {loading ? (
-                [1, 2, 3].map((item) => (
-                  <div key={item} className="h-16 animate-pulse border-b border-slate-100" />
-                ))
-              ) : upcomingEvents.length ? (
-                upcomingEvents.map((event) => {
-                  if (event.kind === 'Pengingat') {
-                    const cStyle = colorStyles[event.color ?? 'blue']
-                    return (
-                      <div key={event.id} className="group flex items-start gap-2.5 py-3">
+                  return (
+                    <div
+                      key={event.id}
+                      className={`group relative flex items-start gap-2.5 rounded-xl border p-2.5 transition-all ${
+                        isDone
+                          ? 'border-slate-200 bg-slate-50/70 opacity-60'
+                          : isAnnouncement
+                          ? 'border-indigo-200 bg-indigo-50/50 shadow-xs'
+                          : isReminder
+                          ? `${remStyle.border} ${remStyle.bg}`
+                          : event.kind === 'Tugas'
+                          ? 'border-blue-200/80 bg-blue-50/30'
+                          : 'border-purple-200/80 bg-purple-50/30'
+                      }`}
+                    >
+                      {/* Checkbox for Reminders or Announcement / Icon for Academic */}
+                      {isAnnouncement ? (
+                        isAdmin ? (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleComplete(event)}
+                            className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
+                              isDone
+                                ? 'border-indigo-600 bg-indigo-600 text-white'
+                                : 'border-indigo-300 bg-white hover:border-indigo-500'
+                            }`}
+                            title={isDone ? 'Tandai belum terlaksana' : 'Tandai terlaksana'}
+                          >
+                            {isDone && <Check size={11} strokeWidth={3} />}
+                          </button>
+                        ) : (
+                          <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-indigo-100 text-indigo-700">
+                            <Megaphone size={12} />
+                          </div>
+                        )
+                      ) : isReminder ? (
                         <button
                           type="button"
-                          onClick={() => handleToggleReminder(event.rawId!, !!event.isCompleted)}
-                          className="mt-0.5 shrink-0 text-slate-400 hover:text-emerald-600 transition-colors"
-                          title={event.isCompleted ? 'Tandai belum selesai' : 'Tandai selesai'}
+                          onClick={() => handleToggleComplete(event)}
+                          className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
+                            isDone
+                              ? 'border-emerald-600 bg-emerald-600 text-white'
+                              : 'border-slate-300 bg-white hover:border-slate-400'
+                          }`}
+                          title={isDone ? 'Tandai belum selesai' : 'Tandai selesai'}
                         >
-                          {event.isCompleted ? (
-                            <CheckCircle2 size={16} className="text-emerald-600" />
-                          ) : (
-                            <Circle size={16} />
-                          )}
+                          {isDone && <Check size={11} strokeWidth={3} />}
                         </button>
-                        <div
-                          className="min-w-0 flex-1 cursor-pointer"
-                          onClick={() => handleSelectDate(new Date(event.date))}
-                        >
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="text-[10px] font-semibold text-slate-500">
-                              {formatDate(event.date)}
+                      ) : event.kind === 'Tugas' ? (
+                        <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-blue-100 text-blue-700">
+                          <ClipboardList size={12} />
+                        </div>
+                      ) : (
+                        <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-purple-100 text-purple-700">
+                          <FileQuestion size={12} />
+                        </div>
+                      )}
+
+                      {/* Event Info */}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {isAnnouncement ? (
+                            <span className="inline-flex items-center gap-1 rounded-md bg-indigo-600 px-1.5 py-0.5 text-[9px] font-bold text-white shadow-2xs">
+                              <Megaphone size={9} />
+                              {event.audience === 'teacher'
+                                ? 'AGENDA KHUSUS GURU'
+                                : event.audience === 'student'
+                                ? 'AGENDA SISWA'
+                                : 'PENGUMUMAN SEKOLAH'}
                             </span>
-                            <Badge tone={cStyle.badgeTone}>Pengingat</Badge>
-                          </div>
-                          <b
-                            className={`mt-0.5 block truncate text-xs font-semibold ${
-                              event.isCompleted ? 'text-slate-400 line-through' : 'text-slate-800'
-                            }`}
-                          >
-                            {event.title}
-                          </b>
+                          ) : (
+                            <Badge
+                              tone={
+                                event.kind === 'Tugas'
+                                  ? 'blue'
+                                  : event.kind === 'Kuis'
+                                  ? 'slate'
+                                  : event.color === 'emerald'
+                                  ? 'green'
+                                  : event.color === 'rose'
+                                  ? 'red'
+                                  : 'amber'
+                              }
+                              className="px-1.5 py-0 text-[9px] font-semibold"
+                            >
+                              {event.kind}
+                            </Badge>
+                          )}
+
                           {event.time && (
-                            <span className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-400 font-medium">
-                              <Clock size={11} />
-                              {event.time} WIB
+                            <span className="flex items-center gap-0.5 text-[10px] font-medium text-slate-500">
+                              <Clock size={10} />
+                              {event.time}
                             </span>
                           )}
                         </div>
-                      </div>
-                    )
-                  }
 
-                  return (
-                    <Link
-                      key={event.id}
-                      to={event.href ?? '#'}
-                      className="block py-3 hover:bg-slate-50/60 px-1 rounded-lg transition-colors"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-[10px] font-semibold text-blue-700">
-                          {formatDate(event.date)}
+                        {event.href ? (
+                          <Link
+                            to={event.href}
+                            className={`mt-1 block truncate text-xs font-bold text-slate-800 hover:text-blue-600 hover:underline ${
+                              isDone ? 'line-through text-slate-400' : ''
+                            }`}
+                          >
+                            {event.title}
+                          </Link>
+                        ) : (
+                          <p
+                            className={`mt-1 text-xs font-bold ${
+                              isAnnouncement ? 'text-indigo-950 font-extrabold' : 'text-slate-800'
+                            } ${isDone ? 'line-through text-slate-400' : ''}`}
+                          >
+                            {event.title}
+                          </p>
+                        )}
+
+                        <p className="mt-0.5 text-[11px] text-slate-500 leading-snug">
+                          {event.description || event.subject}
                         </p>
-                        <Badge tone={event.kind === 'Tugas' ? 'blue' : 'slate'}>
-                          {event.kind}
-                        </Badge>
+
+                        {isAnnouncement && event.creatorRole && (
+                          <p className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-indigo-600">
+                            <span className="h-1 w-1 rounded-full bg-indigo-500" />
+                            Disiarkan Resmi oleh Administrator Sekolah
+                          </p>
+                        )}
                       </div>
-                      <b className="mt-1 block text-xs font-semibold text-slate-800 truncate">
-                        {event.title}
-                      </b>
-                      <span className="mt-0.5 block text-[11px] text-slate-400 truncate">
-                        {event.subject}
-                      </span>
-                    </Link>
+
+                      {/* Action buttons (Delete for admin or personal reminder creator) */}
+                      {(isReminder || (isAnnouncement && isAdmin)) && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteReminder(event)}
+                          className="opacity-0 transition-opacity hover:text-red-600 group-hover:opacity-100 text-slate-400"
+                          title={isAnnouncement ? 'Hapus Pengumuman Sekolah' : 'Hapus pengingat'}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      )}
+                    </div>
                   )
                 })
               ) : (
-                <div className="py-8 text-center text-xs text-slate-400">
-                  <Bell size={24} className="mx-auto mb-2 text-slate-300" />
-                  Belum ada agenda mendatang.
+                <div className="py-6 text-center">
+                  <div className="mx-auto grid h-9 w-9 place-items-center rounded-full bg-slate-100 text-slate-400">
+                    <CalendarIcon size={18} />
+                  </div>
+                  <p className="mt-2 text-xs font-medium text-slate-600">
+                    Tidak ada agenda pada tanggal ini.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenCreateModal(selectedDate)}
+                    className="mt-1 text-[11px] font-semibold text-indigo-600 hover:underline"
+                  >
+                    + {isAdmin ? 'Buat Agenda Sekolah' : 'Buat Pengingat Baru'}
+                  </button>
                 </div>
               )}
             </div>
           </Card>
-        </aside>
+
+          {/* Card 2: Deadline & Pengingat Mendatang */}
+          <Card className="flex flex-col p-4 shadow-sm">
+            <div className="border-b border-slate-100 pb-2.5">
+              <p className="text-[10px] font-bold uppercase tracking-[.14em] text-slate-400">
+                Agenda Mendatang
+              </p>
+              <h3 className="text-sm font-bold text-slate-800">
+                {isAdmin ? '5 Agenda & Kegiatan Terdekat' : '5 Deadline & Jadwal Terdekat'}
+              </h3>
+            </div>
+
+            <div className="mt-2 divide-y divide-slate-100">
+              {loading ? (
+                [1, 2, 3].map(item => (
+                  <div key={item} className="h-12 animate-pulse py-2" />
+                ))
+              ) : upcomingEvents.length ? (
+                upcomingEvents.map(event => {
+                  const isAnnouncement = event.kind === 'Pengumuman' || event.isGlobal
+                  return (
+                    <div key={event.id} className="group flex items-center justify-between gap-2 py-2.5">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`text-[10px] font-bold ${
+                              isAnnouncement ? 'text-indigo-700' : 'text-blue-700'
+                            }`}
+                          >
+                            {formatShortDate(event.date)}
+                          </span>
+                          {event.time && (
+                            <span className="text-[10px] text-slate-400">• {event.time}</span>
+                          )}
+                          {isAnnouncement ? (
+                            <span className="inline-flex items-center gap-0.5 rounded-sm bg-indigo-50 px-1 py-0.2 text-[8px] font-bold text-indigo-700 border border-indigo-200">
+                              <Megaphone size={8} /> Agenda Resmi
+                            </span>
+                          ) : (
+                            <Badge
+                              tone={
+                                event.kind === 'Tugas'
+                                  ? 'blue'
+                                  : event.kind === 'Kuis'
+                                  ? 'slate'
+                                  : event.color === 'emerald'
+                                  ? 'green'
+                                  : event.color === 'rose'
+                                  ? 'red'
+                                  : 'amber'
+                              }
+                              className="px-1 py-0 text-[8px]"
+                            >
+                              {event.kind}
+                            </Badge>
+                          )}
+                        </div>
+                        {event.href ? (
+                          <Link
+                            to={event.href}
+                            className="mt-0.5 block truncate text-xs font-semibold text-slate-800 hover:text-blue-600"
+                          >
+                            {event.title}
+                          </Link>
+                        ) : (
+                          <p
+                            className={`mt-0.5 truncate text-xs font-semibold ${
+                              isAnnouncement ? 'text-indigo-950 font-bold' : 'text-slate-800'
+                            }`}
+                          >
+                            {event.title}
+                          </p>
+                        )}
+                        <p className="truncate text-[10px] text-slate-400">{event.subject}</p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedDate(event.date.substring(0, 10))
+                          setMonth(startOfMonth(new Date(event.date)))
+                        }}
+                        className="shrink-0 rounded-md border border-slate-200 px-2 py-1 text-[10px] font-semibold text-slate-600 hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-700"
+                      >
+                        Buka
+                      </button>
+                    </div>
+                  )
+                })
+              ) : (
+                <p className="py-5 text-center text-xs text-slate-400">
+                  {isAdmin
+                    ? 'Belum ada agenda kegiatan mendatang.'
+                    : 'Belum ada deadline tugas atau agenda pengingat mendatang.'}
+                </p>
+              )}
+            </div>
+          </Card>
+        </div>
       </div>
 
-      {/* MODAL: DETAIL AGENDA & BUAT PENGINGAT TANGGAL */}
-      {isModalOpen && selectedDate && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-xs overflow-y-auto"
-        >
-          <div className="w-full max-w-xl rounded-2xl bg-white shadow-xl border border-slate-200 overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-150">
+      {/* Modal Tambah Agenda / Pengingat Baru */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
             {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-5 py-4">
-              <div className="flex items-center gap-3">
-                <div className="grid h-10 w-10 place-items-center rounded-xl bg-blue-100 text-blue-700">
-                  <CalendarIcon size={20} />
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <div
+                  className={`grid h-8 w-8 place-items-center rounded-xl ${
+                    isAdmin ? 'bg-indigo-50 text-indigo-600' : 'bg-blue-50 text-blue-600'
+                  }`}
+                >
+                  {isAdmin ? <Megaphone size={16} /> : <Bell size={16} />}
                 </div>
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-[.12em] text-slate-400">
-                    Agenda & Pengingat Tanggal
-                  </p>
-                  <h3 className="text-base font-bold text-slate-800">
-                    {formatFullDate(selectedDate)}
+                  <h3 className="text-sm font-bold text-slate-800">
+                    {isAdmin ? 'Tambah Agenda & Pengumuman Sekolah' : 'Tambah Agenda / Pengingat'}
                   </h3>
+                  <p className="text-[11px] text-slate-400">
+                    {isAdmin
+                      ? 'Siarkan agenda resmi sekolah ke kalender seluruh user'
+                      : 'Catat agenda belajar atau tugas pribadi'}
+                  </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                aria-label="Tutup modal"
               >
-                <X size={18} />
+                <X size={16} />
               </button>
             </div>
 
-            {/* Modal Body */}
-            <div className="max-h-[70vh] overflow-y-auto p-5 space-y-6">
-              {/* Section 1: Academic Deadlines (Tugas & Kuis) */}
-              {selectedDayAcademic.length > 0 && (
-                <div>
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2 flex items-center gap-1.5">
-                    <ClipboardList size={14} className="text-blue-600" />
-                    Tenggat Tugas & Kuis Kelas
-                  </h4>
-                  <div className="space-y-2">
-                    {selectedDayAcademic.map((item) => (
-                      <Link
-                        key={item.id}
-                        to={item.href ?? '#'}
-                        className="flex items-center justify-between rounded-xl border border-slate-200/90 bg-slate-50/50 p-3 hover:border-blue-300 hover:bg-blue-50/40 transition group"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <Badge tone={item.kind === 'Tugas' ? 'blue' : 'slate'}>
-                              {item.kind}
-                            </Badge>
-                            <span className="text-[11px] text-slate-500 font-medium">
-                              {item.subject}
-                            </span>
-                          </div>
-                          <p className="mt-1 text-sm font-semibold text-slate-800 group-hover:text-blue-600 truncate">
-                            {item.title}
-                          </p>
-                        </div>
-                        <span className="text-xs font-semibold text-blue-600 shrink-0 ml-3">
-                          Buka &rarr;
-                        </span>
-                      </Link>
-                    ))}
-                  </div>
+            {/* Modal Body Form */}
+            <form onSubmit={handleSaveReminder} className="mt-4 space-y-3.5">
+              {modalError && (
+                <div className="rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
+                  {modalError}
                 </div>
               )}
 
-              {/* Section 2: Personal Reminders List */}
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                    <Bell size={14} className="text-amber-500" />
-                    Pengingat Pribadi ({selectedDayReminders.length})
-                  </h4>
-                  {!isFormOpen && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={handleStartCreateReminder}
-                      className="gap-1 text-xs"
-                    >
-                      <Plus size={14} />
-                      <span>Tambah Pengingat</span>
-                    </Button>
+              {/* Siarkan ke Semua Pengguna (Hanya Admin) */}
+              {isAdmin && (
+                <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3 space-y-2.5">
+                  <label className="flex items-start gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formIsGlobal}
+                      onChange={e => setFormIsGlobal(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    <div className="text-xs">
+                      <span className="font-bold text-indigo-900 block">
+                        Siarkan sebagai Pengumuman Agenda Sekolah
+                      </span>
+                      <span className="text-[11px] text-indigo-700 leading-snug block mt-0.5">
+                        Agenda ini otomatis muncul di kalender seluruh dewan guru & siswa yang dipilih.
+                      </span>
+                    </div>
+                  </label>
+
+                  {formIsGlobal && (
+                    <div className="pt-2 border-t border-indigo-100">
+                      <label className="mb-1 block text-[11px] font-semibold text-indigo-900">
+                        Target Pengguna (Audiens):
+                      </label>
+                      <div className="flex gap-2">
+                        {[
+                          { id: 'all', label: 'Semua (Guru & Siswa)' },
+                          { id: 'teacher', label: 'Hanya Guru' },
+                          { id: 'student', label: 'Hanya Siswa' },
+                        ].map(opt => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setFormAudience(opt.id as any)}
+                            className={`flex-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold border transition-all ${
+                              formAudience === opt.id
+                                ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+                                : 'bg-white text-indigo-800 border-indigo-200 hover:bg-indigo-100/50'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   )}
                 </div>
+              )}
 
-                {selectedDayReminders.length > 0 ? (
-                  <div className="space-y-2">
-                    {selectedDayReminders.map((reminder) => {
-                      const cStyle = colorStyles[reminder.color ?? 'blue']
-                      return (
-                        <div
-                          key={reminder.id}
-                          className={`flex items-start justify-between rounded-xl border p-3.5 transition-all ${
-                            reminder.is_completed
-                              ? 'border-slate-200 bg-slate-50/60 opacity-75'
-                              : `${cStyle.border} ${cStyle.bg}`
-                          }`}
-                        >
-                          <div className="flex items-start gap-3 min-w-0 flex-1">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleToggleReminder(reminder.id, reminder.is_completed)
-                              }
-                              className="mt-0.5 shrink-0 text-slate-400 hover:text-emerald-600 transition"
-                            >
-                              {reminder.is_completed ? (
-                                <CheckCircle2 size={18} className="text-emerald-600" />
-                              ) : (
-                                <Circle size={18} />
-                              )}
-                            </button>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span
-                                  className={`text-sm font-semibold ${
-                                    reminder.is_completed
-                                      ? 'text-slate-500 line-through'
-                                      : 'text-slate-900'
-                                  }`}
-                                >
-                                  {reminder.title}
-                                </span>
-                                {reminder.reminder_time && (
-                                  <span className="flex items-center gap-1 rounded-md bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-slate-600 shadow-2xs">
-                                    <Clock size={11} />
-                                    {reminder.reminder_time} WIB
-                                  </span>
-                                )}
-                              </div>
-                              {reminder.description && (
-                                <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                                  {reminder.description}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0 ml-3">
-                            <button
-                              type="button"
-                              onClick={() => handleStartEditReminder(reminder)}
-                              className="rounded-lg p-1.5 text-slate-400 hover:bg-white hover:text-blue-600 transition"
-                              title="Edit Pengingat"
-                            >
-                              <Edit2 size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteReminder(reminder.id)}
-                              className="rounded-lg p-1.5 text-slate-400 hover:bg-white hover:text-red-600 transition"
-                              title="Hapus Pengingat"
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                ) : !isFormOpen ? (
-                  <div className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400">
-                    Belum ada pengingat pada tanggal ini. Klik tombol Tambah di atas untuk membuat catatan pengingat.
-                  </div>
-                ) : null}
+              {/* Judul Pengingat */}
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Judul Agenda <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder={
+                    isAdmin
+                      ? 'Contoh: Jadwal Akreditasi Pusat, Rapat Pleno Dewan Guru, Libur Nasional...'
+                      : 'Contoh: Diskusi Kelompok, Bimbingan LKS, Belajar Mandiri...'
+                  }
+                  value={formTitle}
+                  onChange={e => setFormTitle(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-hidden"
+                />
               </div>
 
-              {/* Section 3: Add / Edit Form */}
-              {isFormOpen && (
-                <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-4">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-blue-800 mb-3 flex items-center gap-1.5">
-                    {editingReminder ? <Edit2 size={14} /> : <Plus size={14} />}
-                    {editingReminder ? 'Edit Pengingat' : 'Buat Pengingat Baru'}
-                  </h4>
-
-                  {formError && (
-                    <div className="mb-3 rounded-lg border border-red-200 bg-red-50 p-2 text-xs text-red-600 flex items-center gap-1.5">
-                      <AlertCircle size={14} />
-                      {formError}
-                    </div>
-                  )}
-
-                  <form onSubmit={handleSaveReminder} className="space-y-3.5">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Judul Pengingat <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        value={formTitle}
-                        onChange={(e) => setFormTitle(e.target.value)}
-                        placeholder="Contoh: Bimbingan Lab Komputer / Belajar SQL 3NF"
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-hidden"
-                        autoFocus
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Waktu / Jam (Opsional)
-                        </label>
-                        <input
-                          type="time"
-                          value={formTime}
-                          onChange={(e) => setFormTime(e.target.value)}
-                          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-hidden"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Warna Label
-                        </label>
-                        <div className="flex items-center gap-2 pt-1">
-                          {(['blue', 'emerald', 'purple', 'amber', 'rose'] as ReminderColor[]).map(
-                            (c) => (
-                              <button
-                                key={c}
-                                type="button"
-                                onClick={() => setFormColor(c)}
-                                title={colorStyles[c].label}
-                                className={`h-7 w-7 rounded-full transition-all flex items-center justify-center ${
-                                  colorStyles[c].dot
-                                } ${
-                                  formColor === c
-                                    ? 'ring-2 ring-offset-2 ring-blue-600 scale-110'
-                                    : 'opacity-70 hover:opacity-100'
-                                }`}
-                              >
-                                {formColor === c && <Check size={14} className="text-white" />}
-                              </button>
-                            )
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Catatan / Detail (Opsional)
-                      </label>
-                      <textarea
-                        rows={2}
-                        value={formDesc}
-                        onChange={(e) => setFormDesc(e.target.value)}
-                        placeholder="Tuliskan keterangan detail atau persiapan kegiatan..."
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-hidden"
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-end gap-2 pt-2">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setIsFormOpen(false)}
-                      >
-                        Batal
-                      </Button>
-                      <Button type="submit" variant="primary" size="sm" disabled={savingReminder}>
-                        {savingReminder ? 'Menyimpan...' : 'Simpan Pengingat'}
-                      </Button>
-                    </div>
-                  </form>
+              {/* Tanggal & Waktu */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Tanggal <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={formDate}
+                    onChange={e => setFormDate(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:outline-hidden"
+                  />
                 </div>
-              )}
-            </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Jam (Opsional)
+                  </label>
+                  <input
+                    type="time"
+                    value={formTime}
+                    onChange={e => setFormTime(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:outline-hidden"
+                  />
+                </div>
+              </div>
 
-            {/* Modal Footer */}
-            <div className="border-t border-slate-100 bg-slate-50 px-5 py-3 flex justify-end">
-              <Button variant="secondary" size="sm" onClick={() => setIsModalOpen(false)}>
-                Tutup
-              </Button>
-            </div>
+              {/* Kategori Warna / Label */}
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Label Warna
+                </label>
+                <div className="flex items-center gap-2">
+                  {(['indigo', 'blue', 'emerald', 'amber', 'purple', 'rose'] as ReminderColor[]).map(c => {
+                    const active = formColor === c
+                    return (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => setFormColor(c)}
+                        className={`flex h-7 w-7 items-center justify-center rounded-full transition-transform ${
+                          colorStyles[c].dot
+                        } ${active ? 'scale-110 ring-2 ring-slate-800 ring-offset-2' : 'opacity-80 hover:opacity-100'}`}
+                        aria-label={`Warna ${c}`}
+                      >
+                        {active && <Check size={12} className="text-white" strokeWidth={3} />}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* Catatan / Keterangan */}
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Keterangan / Informasi Detail (Opsional)
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder={
+                    isAdmin
+                      ? 'Contoh: Mohon seluruh guru mempersiapkan berkas portofolio pembelajaran di Aula...'
+                      : 'Contoh: Tambahkan catatan tugas atau perlengkapan yang harus dibawa...'
+                  }
+                  value={formDesc}
+                  onChange={e => setFormDesc(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-hidden"
+                />
+              </div>
+
+              {/* Actions */}
+              <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setIsModalOpen(false)}
+                  disabled={isSubmitting}
+                >
+                  Batal
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={isSubmitting}
+                  className={`font-semibold ${
+                    isAdmin
+                      ? 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                      : 'bg-blue-600 hover:bg-blue-700 text-white'
+                  }`}
+                >
+                  {isSubmitting
+                    ? 'Menyimpan...'
+                    : isAdmin && formIsGlobal
+                    ? 'Siarkan Pengumuman'
+                    : 'Simpan Agenda'}
+                </Button>
+              </div>
+            </form>
           </div>
         </div>
       )}
@@ -988,22 +1162,44 @@ function dateKey(date: Date) {
   return `${year}-${month}-${day}`
 }
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat('id-ID', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(new Date(value))
+function formatFullDate(dateStr: string) {
+  if (!dateStr) return '-'
+  try {
+    const parts = dateStr.split('-')
+    const date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
+    return new Intl.DateTimeFormat('id-ID', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(date)
+  } catch {
+    return dateStr
+  }
 }
 
-function formatFullDate(date: Date) {
-  return new Intl.DateTimeFormat('id-ID', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(date)
+function formatShortDate(dateStr: string) {
+  if (!dateStr) return '-'
+  try {
+    const date = new Date(dateStr)
+    return new Intl.DateTimeFormat('id-ID', {
+      day: 'numeric',
+      month: 'short',
+    }).format(date)
+  } catch {
+    return dateStr
+  }
+}
+
+function formatTimeOnly(dateStr: string) {
+  if (!dateStr || !dateStr.includes('T')) return null
+  try {
+    const date = new Date(dateStr)
+    return new Intl.DateTimeFormat('id-ID', {
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(date)
+  } catch {
+    return null
+  }
 }

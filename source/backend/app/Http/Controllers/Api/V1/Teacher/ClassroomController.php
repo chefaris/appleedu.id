@@ -11,21 +11,11 @@ use Illuminate\Support\Facades\Storage;
 
 class ClassroomController extends Controller
 {
-    private function owned(Request $request, bool $ignoreYear = false)
+    private function owned(Request $request)
     {
-        $query = Classroom::query()
+        return Classroom::query()
             ->where('school_id', $request->user()->school_id)
             ->whereHas('teachingAssignment', fn ($q) => $q->where('teacher_id', $request->user()->id));
-
-        if (! $ignoreYear) {
-            if ($yearId = $request->query('academic_year_id')) {
-                $query->whereHas('teachingAssignment.classGroup', fn ($q) => $q->where('academic_year_id', $yearId));
-            } elseif (! $request->boolean('all_years')) {
-                $query->whereHas('teachingAssignment.classGroup.academicYear', fn ($q) => $q->where('is_active', true));
-            }
-        }
-
-        return $query;
     }
 
     public function index(Request $request): JsonResponse
@@ -33,108 +23,26 @@ class ClassroomController extends Controller
         $items = $this->owned($request)
             ->with([
                 'teachingAssignment.subject:id,code,name',
-                'teachingAssignment.classGroup:id,name,grade_level,academic_year_id',
+                'teachingAssignment.classGroup:id,name,grade_level',
                 'teachingAssignment.semester:id,name',
             ])
             ->withCount(['sections', 'materials'])
             ->latest()
             ->get();
 
-        $teacherYears = \App\Models\AcademicYear::where('school_id', $request->user()->school_id)
-            ->whereHas('classes.teachingAssignments', fn ($q) => $q->where('teacher_id', $request->user()->id))
-            ->orderByDesc('starts_on')
-            ->get(['id', 'name', 'is_active']);
-
-        $activeYear = \App\Models\AcademicYear::where('school_id', $request->user()->school_id)
-            ->where('is_active', true)->first(['id', 'name']);
-
-        return response()->json([
-            'data' => $items,
-            'meta' => [
-                'academic_years' => $teacherYears,
-                'active_academic_year' => $activeYear,
-            ]
-        ]);
+        return response()->json(['data' => $items]);
     }
 
     public function meta(Request $request): JsonResponse
     {
-        $assignmentsQuery = TeachingAssignment::query()
+        $assignments = TeachingAssignment::query()
             ->where('teacher_id', $request->user()->id)
-            ->whereHas('classGroup', fn ($q) => $q->where('school_id', $request->user()->school_id));
-
-        if ($yearId = $request->query('academic_year_id')) {
-            $assignmentsQuery->whereHas('classGroup', fn ($q) => $q->where('academic_year_id', $yearId));
-        } elseif (! $request->boolean('all_years')) {
-            $assignmentsQuery->whereHas('classGroup.academicYear', fn ($q) => $q->where('is_active', true));
-        }
-
-        $assignments = $assignmentsQuery
+            ->whereHas('classGroup', fn ($q) => $q->where('school_id', $request->user()->school_id))
             ->with(['subject:id,code,name', 'classGroup:id,name,grade_level', 'semester:id,name'])
             ->with('classroom:id,teaching_assignment_id,title,status')
             ->get();
 
         return response()->json(['data' => $assignments]);
-    }
-
-    public function cloneContent(Request $request, int $id): JsonResponse
-    {
-        $targetClassroom = $this->owned($request, true)->findOrFail($id);
-
-        $data = $request->validate([
-            'source_classroom_id' => 'required|integer',
-        ]);
-
-        $sourceClassroom = Classroom::where('school_id', $request->user()->school_id)
-            ->whereHas('teachingAssignment', fn ($q) => $q->where('teacher_id', $request->user()->id))
-            ->with(['sections.materials'])
-            ->findOrFail($data['source_classroom_id']);
-
-        $clonedSectionsCount = 0;
-        $clonedMaterialsCount = 0;
-
-        \Illuminate\Support\Facades\DB::transaction(function () use ($sourceClassroom, $targetClassroom, &$clonedSectionsCount, &$clonedMaterialsCount) {
-            $basePosition = (int) $targetClassroom->sections()->max('position');
-
-            foreach ($sourceClassroom->sections as $section) {
-                $basePosition++;
-                $newSection = $targetClassroom->sections()->create([
-                    'title' => $section->title,
-                    'description' => $section->description,
-                    'position' => $basePosition,
-                    'is_published' => $section->is_published,
-                ]);
-                $clonedSectionsCount++;
-
-                foreach ($section->materials as $mat) {
-                    $newSection->materials()->create([
-                        'title' => $mat->title,
-                        'type' => $mat->type,
-                        'summary' => $mat->summary,
-                        'content' => $mat->content,
-                        'external_url' => $mat->external_url,
-                        'file_path' => $mat->file_path,
-                        'original_name' => $mat->original_name,
-                        'mime_type' => $mat->mime_type,
-                        'file_size' => $mat->file_size,
-                        'duration_minutes' => $mat->duration_minutes,
-                        'position' => $mat->position,
-                        'is_preview' => $mat->is_preview,
-                        'is_published' => $mat->is_published,
-                        'published_at' => $mat->published_at,
-                    ]);
-                    $clonedMaterialsCount++;
-                }
-            }
-        });
-
-        return response()->json([
-            'message' => "Berhasil menyalin {$clonedSectionsCount} topik dan {$clonedMaterialsCount} materi pembelajaran.",
-            'data' => [
-                'cloned_sections_count' => $clonedSectionsCount,
-                'cloned_materials_count' => $clonedMaterialsCount,
-            ]
-        ]);
     }
 
     public function store(Request $request): JsonResponse
@@ -193,9 +101,44 @@ class ClassroomController extends Controller
         $data = $request->validate([
             'title' => ['sometimes', 'required', 'string', 'max:180'],
             'description' => ['nullable', 'string', 'max:5000'],
+            'meeting_url' => ['nullable', 'string', 'max:500'],
+            'meeting_platform' => ['nullable', 'string', 'in:google_meet,zoom,teams,jitsi,custom'],
+            'is_meeting_active' => ['nullable', 'boolean'],
         ]);
         $classroom->update($data);
         return response()->json(['data' => $classroom]);
+    }
+
+    public function toggleMeeting(Request $request, int $id): JsonResponse
+    {
+        $classroom = $this->owned($request)->with(['teachingAssignment.classGroup'])->findOrFail($id);
+        $data = $request->validate([
+            'is_meeting_active' => ['required', 'boolean'],
+            'meeting_url' => ['nullable', 'string', 'max:500'],
+            'meeting_platform' => ['nullable', 'string', 'in:google_meet,zoom,teams,jitsi,custom'],
+        ]);
+
+        $url = $data['meeting_url'] ?? $classroom->meeting_url;
+        $platform = $data['meeting_platform'] ?? $classroom->meeting_platform ?? 'jitsi';
+
+        // Auto-generate Jitsi link if none provided
+        if (empty($url) && $platform === 'jitsi') {
+            $classCode = preg_replace('/[^a-zA-Z0-9]/', '', $classroom->code ?? 'class' . $classroom->id);
+            $url = "https://meet.jit.si/appleedu-live-{$classCode}";
+        }
+
+        $classroom->update([
+            'is_meeting_active' => $data['is_meeting_active'],
+            'meeting_url' => $url,
+            'meeting_platform' => $platform,
+        ]);
+
+        return response()->json([
+            'data' => $classroom,
+            'message' => $data['is_meeting_active']
+                ? 'Sesi tatap muka virtual telah aktif. Siswa dapat segera bergabung.'
+                : 'Sesi tatap muka virtual telah diakhiri.',
+        ]);
     }
 
     public function publish(Request $request, int $id): JsonResponse

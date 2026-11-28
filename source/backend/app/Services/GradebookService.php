@@ -123,7 +123,7 @@ class GradebookService
         ];
     }
 
-    private function studentRow(
+    public function studentRow(
         User $student,
         Classroom $classroom,
         GradebookSetting $setting,

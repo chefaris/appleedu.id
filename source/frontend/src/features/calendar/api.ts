@@ -1,6 +1,6 @@
 import { apiRequest, ensureCsrfCookie } from '@/lib/api/client'
 
-export type ReminderColor = 'blue' | 'emerald' | 'amber' | 'purple' | 'rose'
+export type ReminderColor = 'blue' | 'emerald' | 'amber' | 'purple' | 'rose' | 'indigo'
 
 export type PersonalReminder = {
   id: number
@@ -11,6 +11,14 @@ export type PersonalReminder = {
   reminder_time?: string | null // "HH:mm"
   color: ReminderColor
   is_completed: boolean
+  is_global?: boolean
+  audience?: 'all' | 'teacher' | 'student'
+  creator_role?: string | null
+  user?: {
+    id: number
+    name: string
+    role: string
+  }
   created_at?: string
   updated_at?: string
 }
@@ -40,6 +48,8 @@ export const reminderApi = {
     reminder_date: string
     reminder_time?: string | null
     color?: ReminderColor
+    is_global?: boolean
+    audience?: 'all' | 'teacher' | 'student'
   }) => json<PersonalReminder>('/reminders', 'POST', body),
   update: (
     id: number,
@@ -50,6 +60,8 @@ export const reminderApi = {
       reminder_time: string | null
       color: ReminderColor
       is_completed: boolean
+      is_global: boolean
+      audience: 'all' | 'teacher' | 'student'
     }>
   ) => json<PersonalReminder>(`/reminders/${id}`, 'PUT', body),
   remove: async (id: number) => {

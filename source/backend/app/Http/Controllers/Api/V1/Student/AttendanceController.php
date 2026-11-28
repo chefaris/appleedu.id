@@ -21,11 +21,7 @@ class AttendanceController extends Controller
 
     private function classGroupIds(Request $request)
     {
-        $query = ClassEnrollment::where('student_id',$request->user()->id)->where('status','active');
-        if (! $request->boolean('all_years')) {
-            $query->whereHas('classGroup.academicYear', fn ($q) => $q->where('is_active', true));
-        }
-        return $query->pluck('class_group_id');
+        return ClassEnrollment::where('student_id',$request->user()->id)->where('status','active')->pluck('class_group_id');
     }
 
     private function accessible(Request $request)
@@ -45,19 +41,7 @@ class AttendanceController extends Controller
 
     public function history(Request $request): JsonResponse
     {
-        $filters = $request->validate([
-            'from_date' => ['nullable', 'date'],
-            'to_date' => ['nullable', 'date', 'after_or_equal:from_date'],
-        ]);
-        $query = AttendanceRecord::where('student_id',$request->user()->id)
-            ->with(['session.classroom.teachingAssignment.subject:id,code,name','session.classroom.teachingAssignment.classGroup:id,name']);
-        if (! empty($filters['from_date'])) {
-            $query->whereDate('checked_in_at', '>=', $filters['from_date']);
-        }
-        if (! empty($filters['to_date'])) {
-            $query->whereDate('checked_in_at', '<=', $filters['to_date']);
-        }
-        $items=$query->latest('checked_in_at')->limit(80)->get();
+        $items=AttendanceRecord::where('student_id',$request->user()->id)->with(['session.classroom.teachingAssignment.subject:id,code,name','session.classroom.teachingAssignment.classGroup:id,name'])->latest('checked_in_at')->limit(80)->get();
         return response()->json(['data'=>$items]);
     }
 

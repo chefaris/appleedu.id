@@ -17,10 +17,7 @@ class Phase09CommunicationAttendanceSeeder extends Seeder
 {
     public function run(): void
     {
-        $classroom = Classroom::whereHas('teachingAssignment.classGroup', fn ($q) => $q->where('name', 'XI PPLG 1'))
-            ->with('teachingAssignment')
-            ->first() ?? Classroom::with('teachingAssignment')->orderBy('id')->first();
-
+        $classroom = Classroom::with('teachingAssignment')->orderBy('id')->first();
         if (! $classroom) {
             return;
         }
@@ -35,20 +32,10 @@ class Phase09CommunicationAttendanceSeeder extends Seeder
         }
 
         $announcements = [
-            [
-                'Sosialisasi Praktik Kerja Lapangan (PKL) Industri Software 2025/2026',
-                'Diberitahukan kepada seluruh siswa kelas XI SMK Pratama Kreatif Mandiri bahwa sosialisasi penempatan PKL/Magang di industri software house, startup teknologi, dan mitra industri (DUDI) akan diselenggarakan pada hari Senin depan di Aula Utama. Mohon siapkan portofolio GitHub dan CV terbaru.',
-            ],
-            [
-                'Persiapan Uji Kompetensi Keahlian (UKK) Skema Pemrograman Web LSP-P1',
-                'Kisi-kisi dan lembar verifikasi portofolio untuk sertifikasi BNSP teknisi muda pemrograman web telah dirilis. Seluruh peserta didik dapat mempelajari standar unit kompetensi melalui modul laboratorium kejuruan.',
-            ],
-            [
-                'Pekan Kreativitas Teknologi & Lomba Inovasi Software SMK Pratama',
-                'Pendaftaran Hackathon & Coding Competition tingkat sekolah dengan tema "Digital Solution for Local Community" resmi dibuka. Bentuk tim maksimal 3 orang dan submit proposal ide proyek aplikasi Anda paling lambat akhir bulan ini.',
-            ],
+            ['Kalender Akademik 2025/2026', 'Semester ganjil telah dimulai. Periksa jadwal kelas dan agenda pembelajaran pada kalender akademik sekolah.'],
+            ['Literasi Digital dan Keamanan Akun', 'Gunakan kata sandi yang kuat, jaga kerahasiaan akun, dan laporkan pesan mencurigakan kepada wali kelas.'],
+            ['Pekan Karya Pratama Kreatif Mandiri', 'Seluruh siswa diundang menampilkan karya terbaik pada pekan kreativitas sekolah. Informasi jadwal akan dibagikan melalui wali kelas.'],
         ];
-
         foreach ($announcements as $index => [$title, $body]) {
             Announcement::updateOrCreate(
                 ['classroom_id' => $classroom->id, 'title' => $title],
@@ -56,38 +43,17 @@ class Phase09CommunicationAttendanceSeeder extends Seeder
             );
         }
 
-        $post1 = DiscussionPost::firstOrCreate(
-            [
-                'classroom_id' => $classroom->id,
-                'user_id' => $teacher->id,
-                'body' => 'Halo rekan-rekan siswa XI PPLG 1! Silakan gunakan forum ini jika mengalami kendala saat konfigurasi CORS atau koneksi RESTful API Laravel dengan React SPA.',
-            ],
-            ['parent_id' => null],
-        );
-
-        $post2 = DiscussionPost::firstOrCreate(
-            [
-                'classroom_id' => $classroom->id,
-                'user_id' => $studentIds[0],
-                'body' => 'Pak Rian, untuk autentikasi API di frontend React, apakah lebih disarankan menggunakan HttpOnly Cookie atau Authorization Bearer Token di localStorage?',
-            ],
-            ['parent_id' => null],
-        );
-
         DiscussionPost::firstOrCreate(
-            [
-                'classroom_id' => $classroom->id,
-                'user_id' => $teacher->id,
-                'parent_id' => $post2->id,
-            ],
-            [
-                'body' => 'Pertanyaan sangat bagus Ahmad! HttpOnly Cookie memberikan proteksi terbaik terhadap serangan XSS pada web browser. Namun jika API dirancang untuk multi-platform (misalnya mobile app Flutter), Bearer Token yang disimpan di secure storage menjadi standar arsitektur industri.',
-            ],
+            ['classroom_id' => $classroom->id, 'user_id' => $teacher->id, 'body' => 'Apa contoh penerapan materi minggu ini yang kalian temui di lingkungan sekitar?'],
+            ['parent_id' => null],
         );
-
+        DiscussionPost::firstOrCreate(
+            ['classroom_id' => $classroom->id, 'user_id' => $studentIds[0], 'body' => 'Saya mencoba menerapkan materi pada proyek sederhana di rumah dan mencatat prosesnya.'],
+            ['parent_id' => null],
+        );
         UserNotification::firstOrCreate(
-            ['user_id' => $studentIds[0], 'type' => 'announcement', 'title' => 'Pengumuman Baru: '.$announcements[0][0]],
-            ['body' => 'Buka pusat komunikasi untuk membaca informasi resmi pelaksanaan PKL Industri.', 'action_url' => '/communications', 'data' => ['classroom_id' => $classroom->id]],
+            ['user_id' => $studentIds[0], 'type' => 'announcement', 'title' => 'Pengumuman baru: '.$announcements[0][0]],
+            ['body' => 'Buka pusat komunikasi untuk membaca informasi resmi sekolah.', 'action_url' => '/communications', 'data' => ['classroom_id' => $classroom->id]],
         );
 
         foreach (range(0, 29) as $daysAgo) {
@@ -96,7 +62,7 @@ class Phase09CommunicationAttendanceSeeder extends Seeder
             $opensAt = $isToday ? now()->subMinutes(5) : $date->copy()->setTime(7, 0);
             $closesAt = $isToday ? now()->addMinutes(45) : $date->copy()->setTime(8, 0);
             $session = AttendanceSession::updateOrCreate(
-                ['classroom_id' => $classroom->id, 'title' => 'Presensi Harian '.$date->format('d/m/Y')],
+                ['classroom_id' => $classroom->id, 'title' => 'Absensi Harian '.$date->format('Y-m-d')],
                 [
                     'school_id' => $classroom->school_id,
                     'created_by' => $teacher->id,
@@ -134,11 +100,10 @@ class Phase09CommunicationAttendanceSeeder extends Seeder
                         'method' => 'manual',
                         'checked_in_at' => in_array($status, ['present', 'late'], true) ? $opensAt->copy()->addMinutes($status === 'late' ? 20 : 4) : null,
                         'verified_by' => $teacher->id,
-                        'note' => 'Presensi sesi jam kejuruan informatika.',
+                        'note' => 'Data demo kehadiran harian.',
                     ],
                 );
             }
         }
     }
 }
-

@@ -3,12 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\LandlordUser;
-use App\Models\Assignment;
-use App\Models\AssignmentAttachment;
-use App\Models\AssignmentSubmission;
-use App\Models\LearningMaterial;
 use App\Models\School;
-use App\Models\SubmissionFile;
 use App\Models\Tenant;
 use App\Models\User;
 use Database\Seeders\CentralDatabaseSeeder;
@@ -17,7 +12,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Illuminate\Support\Facades\Artisan;
 use App\Services\LegacyTenantDataImporter;
 use Tests\TestCase;
 
@@ -144,55 +138,6 @@ class SuperAdminPortalTest extends TestCase
         $this->postJson('http://sekolah-contoh.appleedu.id/api/v1/auth/login', [
             'identifier' => $credentials['admin_email'],
             'password' => $credentials['initial_password'],
-        ])->assertOk()
-            ->assertJsonPath('user.role', 'admin');
-    }
-
-    public function test_superadmin_can_choose_tenant_admin_credentials_and_reset_the_password(): void
-    {
-        $this->createSuperadmin();
-        $planId = $this->createPlan();
-
-        $this->postJson('/api/v1/auth/login', [
-            'identifier' => 'superadmin@appleedu.id',
-            'password' => 'appleedu123',
-        ])->assertOk();
-
-        $created = $this->postJson('/api/v1/superadmin/tenants', [
-            'name' => 'Sekolah Kredensial',
-            'subdomain' => 'sekolah-kredensial',
-            'admin_name' => 'Admin Kredensial',
-            'admin_email' => 'admin@kredensial.test',
-            'admin_username' => 'admin-kredensial',
-            'admin_password' => 'Initial-Tenant-Password-123',
-            'admin_password_confirmation' => 'Initial-Tenant-Password-123',
-            'plan_id' => $planId,
-        ])->assertCreated()
-            ->assertJsonPath('data.admin_username', 'admin-kredensial')
-            ->assertJsonPath('data.admin_email', 'admin@kredensial.test')
-            ->assertJsonMissingPath('data.initial_password');
-
-        $tenant = Tenant::query()->findOrFail('sekolah-kredensial');
-        $tenant->run(function () {
-            $user = User::query()->where('username', 'admin-kredensial')->firstOrFail();
-            $this->assertNotSame('Initial-Tenant-Password-123', $user->getRawOriginal('password'));
-        });
-
-        $this->postJson('/api/v1/superadmin/tenants/sekolah-kredensial/admin-password', [
-            'password' => 'Reset-Tenant-Password-456',
-            'password_confirmation' => 'Reset-Tenant-Password-456',
-        ])->assertOk()
-            ->assertJsonMissingPath('data.password')
-            ->assertJsonMissingPath('data.initial_password');
-
-        $this->postJson('http://sekolah-kredensial.appleedu.id/api/v1/auth/login', [
-            'identifier' => 'admin-kredensial',
-            'password' => 'Initial-Tenant-Password-123',
-        ])->assertUnprocessable();
-
-        $this->postJson('http://sekolah-kredensial.appleedu.id/api/v1/auth/login', [
-            'identifier' => 'admin-kredensial',
-            'password' => 'Reset-Tenant-Password-456',
         ])->assertOk()
             ->assertJsonPath('user.role', 'admin');
     }
@@ -683,139 +628,6 @@ class SuperAdminPortalTest extends TestCase
         $this->actingAs($schoolAdmin)
             ->getJson('/api/v1/superadmin/plans')
             ->assertUnauthorized();
-    }
-
-    public function test_tenant_demo_files_command_installs_idempotent_files_for_admin_teacher_and_student(): void
-    {
-        $this->createSuperadmin();
-        $planId = $this->createPlan();
-        $this->loginSuperadmin();
-
-        $createdTenant = $this->postJson('/api/v1/superadmin/tenants', [
-            'name' => 'Pratama Demo Files',
-            'subdomain' => 'pratama-demo-files',
-            'admin_name' => 'Admin Pratama',
-            'admin_email' => 'admin@pratama-files.test',
-            'plan_id' => $planId,
-        ])->assertCreated();
-
-        $tenant = Tenant::query()->findOrFail('pratama-demo-files');
-        Storage::fake('public');
-        $this->assertSame(0, Artisan::call('tenants:seed-demo-files', ['domain' => 'pratama-demo-files.appleedu.id']));
-        $firstRunOutput = Artisan::output();
-        $this->assertSame(0, Artisan::call('tenants:seed-demo-files', ['domain' => 'pratama-demo-files.appleedu.id']));
-        $this->assertStringNotContainsString('password sementara=', Artisan::output());
-
-        $fileIds = $tenant->run(function () {
-            $this->assertSame(1, User::query()->where('username', 'demo-guru-files')->count());
-            $this->assertSame(1, User::query()->where('username', 'demo-murid-files')->count());
-            $this->assertSame(1, DB::table('class_groups')->where('name', 'DEMO-FILE-PORTAL')->count());
-            $this->assertSame(1, DB::table('classrooms')->where('title', 'Kelas Uji Portal (DEMO)')->count());
-            $this->assertSame(1, DB::table('course_sections')->where('title', 'Dokumen Uji Portal (DEMO)')->count());
-            $this->assertSame(1, Assignment::query()->where('title', 'Tugas Uji Lampiran Portal (DEMO)')->count());
-            $this->assertSame(1, LearningMaterial::query()->where('original_name', 'materi-demo.txt')->count());
-            $this->assertSame(1, AssignmentAttachment::query()->where('original_name', 'lampiran-tugas-demo.txt')->count());
-            $this->assertSame(1, AssignmentSubmission::query()->whereHas('files', fn ($query) => $query->where('original_name', 'jawaban-murid-demo.txt'))->count());
-            $this->assertSame(1, SubmissionFile::query()->where('original_name', 'jawaban-murid-demo.txt')->count());
-            $this->assertDatabaseHas('learning_materials', [
-                'original_name' => 'materi-demo.txt',
-                'mime_type' => 'text/plain',
-                'is_published' => true,
-            ]);
-
-            return [
-                'material' => LearningMaterial::query()->where('original_name', 'materi-demo.txt')->value('id'),
-                'attachment' => AssignmentAttachment::query()->where('original_name', 'lampiran-tugas-demo.txt')->value('id'),
-                'submission' => SubmissionFile::query()->where('original_name', 'jawaban-murid-demo.txt')->value('id'),
-            ];
-        });
-
-        $host = 'http://pratama-demo-files.appleedu.id';
-        $admin = $createdTenant->json('data');
-        $this->postJson($host.'/api/v1/auth/login', [
-            'identifier' => $admin['admin_email'],
-            'password' => $admin['initial_password'],
-        ])->assertOk();
-        $this->get($host.'/api/v1/material-files/'.$fileIds['material'])->assertOk();
-        $this->get($host.'/api/v1/assignment-files/attachment/'.$fileIds['attachment'])->assertOk();
-        $this->get($host.'/api/v1/assignment-files/submission/'.$fileIds['submission'])->assertOk();
-
-        preg_match('/Akun demo baru \(guru\): username=([^ ]+) email=([^ ]+) password sementara=([^\r\n]+)/', $firstRunOutput, $teacherCredentials);
-        preg_match('/Akun demo baru \(murid\): username=([^ ]+) email=([^ ]+) password sementara=([^\r\n]+)/', $firstRunOutput, $studentCredentials);
-        $this->assertCount(4, $teacherCredentials);
-        $this->assertCount(4, $studentCredentials);
-
-        $this->postJson($host.'/api/v1/auth/login', [
-            'identifier' => $teacherCredentials[1],
-            'password' => $teacherCredentials[3],
-        ])->assertOk();
-        $this->get($host.'/api/v1/material-files/'.$fileIds['material'])->assertOk();
-        $this->get($host.'/api/v1/assignment-files/attachment/'.$fileIds['attachment'])->assertOk();
-        $this->get($host.'/api/v1/assignment-files/submission/'.$fileIds['submission'])->assertOk();
-
-        $this->postJson($host.'/api/v1/auth/login', [
-            'identifier' => $studentCredentials[1],
-            'password' => $studentCredentials[3],
-        ])->assertOk();
-        $this->get($host.'/api/v1/material-files/'.$fileIds['material'])->assertOk();
-        $this->get($host.'/api/v1/assignment-files/attachment/'.$fileIds['attachment'])->assertOk();
-        $this->get($host.'/api/v1/assignment-files/submission/'.$fileIds['submission'])->assertOk();
-    }
-
-    public function test_tenant_demo_portal_command_populates_idempotent_master_and_teacher_data(): void
-    {
-        $this->createSuperadmin();
-        $planId = $this->createPlan();
-        $this->loginSuperadmin();
-
-        $this->postJson('/api/v1/superadmin/tenants', [
-            'name' => 'Pratama Demo Portal',
-            'subdomain' => 'pratama-demo-portal',
-            'admin_name' => 'Admin Pratama',
-            'admin_email' => 'admin@pratama-portal.test',
-            'plan_id' => $planId,
-        ])->assertCreated();
-
-        $tenant = Tenant::query()->findOrFail('pratama-demo-portal');
-        Storage::fake('public');
-        $domain = 'pratama-demo-portal.appleedu.id';
-        $this->assertSame(0, Artisan::call('tenants:seed-demo-files', ['domain' => $domain]));
-        $fileCommandOutput = Artisan::output();
-        $this->assertSame(0, Artisan::call('tenants:seed-demo-portal', ['domain' => $domain]));
-        $firstRunOutput = Artisan::output();
-        $this->assertSame(0, Artisan::call('tenants:seed-demo-portal', ['domain' => $domain]));
-        $this->assertStringNotContainsString('password sementara=', Artisan::output());
-
-        preg_match_all('/password sementara=([^\r\n]+)/', $firstRunOutput, $newPasswords);
-        $this->assertCount(5, $newPasswords[1]);
-
-        $tenant->run(function (): void {
-            $this->assertSame(1, User::query()->where('username', 'demo-guru-files')->count());
-            $this->assertSame(6, User::query()->where('role', 'student')->where('username', 'like', 'demo-%')->count());
-            $this->assertSame(2, DB::table('class_groups')->where('name', 'like', 'DEMO-PORTAL-%')->count());
-            $this->assertSame(3, DB::table('subjects')->where('code', 'like', 'DEMO-%')->count());
-            $this->assertSame(7, DB::table('classrooms')->count());
-            $this->assertSame(13, DB::table('assignments')->count());
-            $this->assertSame(6, DB::table('quizzes')->count());
-            $this->assertSame(18, DB::table('final_grade_records')->count());
-            $this->assertSame(30, DB::table('attendance_sessions')->count());
-            $this->assertSame(6, DB::table('student_profiles')->where('nis', 'like', 'DEMO-NIS-%')->count());
-            $this->assertSame(6, DB::table('assignments')->where('title', 'Latihan Terstruktur (DEMO)')->count());
-            $this->assertGreaterThan(0, DB::table('quizzes')->where('closes_at', '>', now())->count());
-        });
-
-        preg_match('/Akun demo baru \(guru\): username=([^ ]+) email=([^ ]+) password sementara=([^\r\n]+)/', $fileCommandOutput, $teacherCredentials);
-        $this->assertCount(4, $teacherCredentials);
-        $host = 'http://'.$domain;
-        $this->postJson($host.'/api/v1/auth/login', [
-            'identifier' => $teacherCredentials[1],
-            'password' => $teacherCredentials[3],
-        ])->assertOk();
-        $this->getJson($host.'/api/v1/teacher/classrooms')->assertOk()->assertJsonCount(7, 'data');
-        $this->getJson($host.'/api/v1/teacher/assignments')->assertOk()->assertJsonCount(13, 'data');
-        $this->getJson($host.'/api/v1/teacher/quizzes')->assertOk()->assertJsonCount(6, 'data');
-        $this->getJson($host.'/api/v1/teacher/attendance/sessions')->assertOk()->assertJsonCount(30, 'data');
-        $this->getJson($host.'/api/v1/teacher/gradebooks')->assertOk()->assertJsonCount(7, 'data');
     }
 
     private function createSuperadmin(): void

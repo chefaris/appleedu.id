@@ -21,6 +21,8 @@ import { assignmentApi, type Assignment } from '@/features/assignment/api'
 import { classroomApi, type Classroom } from '@/features/classroom/api'
 import { gradeApi, type StudentGradeSummary } from '@/features/grades/api'
 import { quizApi, type Quiz } from '@/features/quiz/api'
+import { gamificationApi, type GamificationOverview } from '@/features/gamification/api'
+import { StudentGamificationWidget } from '@/features/gamification/StudentGamificationWidget'
 
 type DashboardTask = {
   id: number
@@ -37,6 +39,7 @@ export default function StudentDashboard() {
   const [assignments, setAssignments] = useState<Assignment[]>([])
   const [quizzes, setQuizzes] = useState<Quiz[]>([])
   const [grades, setGrades] = useState<StudentGradeSummary[]>([])
+  const [gamification, setGamification] = useState<GamificationOverview | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadErrors, setLoadErrors] = useState<string[]>([])
 
@@ -49,6 +52,7 @@ export default function StudentDashboard() {
         assignmentApi.student.list(),
         quizApi.student.list(),
         gradeApi.student.list(),
+        gamificationApi.getOverview(),
       ])
 
       if (!active) return
@@ -62,6 +66,7 @@ export default function StudentDashboard() {
       else errors.push('kuis')
       if (results[3].status === 'fulfilled') setGrades(results[3].value.data)
       else errors.push('nilai')
+      if (results[4].status === 'fulfilled') setGamification(results[4].value)
 
       setLoadErrors(errors)
       setLoading(false)
@@ -133,6 +138,16 @@ export default function StudentDashboard() {
         </div>
       )}
 
+      <div className="mb-6">
+        <StudentGamificationWidget
+          data={gamification}
+          loading={loading}
+          onRefresh={() => {
+            gamificationApi.getOverview().then(setGamification).catch(() => {})
+          }}
+        />
+      </div>
+
       <section className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,.7fr)]">
         <motion.div
           initial={{ opacity: 0, y: 8 }}
@@ -157,7 +172,7 @@ export default function StudentDashboard() {
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <Link to={firstClass ? `/courses/${firstClass.id}` : '/courses'}>
-                <Button variant="secondary" className="border-white text-slate-950 hover:border-slate-100 hover:bg-slate-100">
+                <Button className="border-white bg-white text-slate-950 hover:border-slate-100 hover:bg-slate-100">
                   <BookOpen size={16} />{firstClass ? 'Lanjutkan belajar' : 'Lihat kelas'}
                 </Button>
               </Link>
@@ -258,5 +273,5 @@ function Metric({ icon, label, value, note }: { icon: ReactNode; label: string; 
 }
 
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value))
+  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(value))
 }

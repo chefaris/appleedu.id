@@ -17,9 +17,7 @@ class Phase08GradebookSeeder extends Seeder
     public function run(): void
     {
         $teacher = User::where('username', 'guru1')->firstOrFail();
-        $classroom = Classroom::where('created_by', $teacher->id)
-            ->whereHas('teachingAssignment.classGroup', fn ($q) => $q->where('name', 'XI PPLG 1'))
-            ->first() ?? Classroom::where('created_by', $teacher->id)->orderBy('id')->firstOrFail();
+        $classroom = Classroom::where('created_by', $teacher->id)->orderBy('id')->firstOrFail();
 
         GradebookSetting::updateOrCreate(
             ['classroom_id' => $classroom->id],
@@ -50,15 +48,9 @@ class Phase08GradebookSeeder extends Seeder
             ->where('status', 'active')
             ->orderBy('student_id')
             ->pluck('student_id');
-
-        $essayAnswers = [
-            'Autentikasi Stateful (Session) menyimpan status login di server (session memory/file) dan mengirimkan cookie session_id ke client. Sedangkan autentikasi Stateless (Token seperti Sanctum / JWT) memuat klaim data terenkripsi signature kriptografi yang dikirim pada header Authorization: Bearer. Server memverifikasi signature tanpa perlu menyimpan session state di memory, ideal untuk aplikasi RESTful API dan React SPA.',
-            'Database Transaction (DB::transaction) menerapkan prinsip ACID (Atomicity, Consistency, Isolation, Durability) di mana beberapa query SQL dijalankan sebagai satu kesatuan utuh. Jika terjadi kegagalan atau exception pada salah satu operasi (misal stok berkurang tapi pembayaran gagal), sistem secara otomatis melakukan rollback ke kondisi awal sehingga integritas database tetap konsisten.',
-        ];
-
         foreach ($studentIds as $studentIndex => $studentId) {
-            $objectiveScore = $studentIndex === 0 ? 80 : max(60, 80 - ($studentIndex * 10));
-            $essayScore = $studentIndex === 0 ? 18 : 16;
+            $objectiveScore = $studentIndex === 0 ? 80 : 70;
+            $essayScore = $studentIndex === 0 ? 16 : 14;
             $attempt = QuizAttempt::updateOrCreate(
                 ['quiz_id' => $quiz->id, 'student_id' => $studentId, 'attempt_no' => 1],
                 [
@@ -75,18 +67,15 @@ class Phase08GradebookSeeder extends Seeder
                 ],
             );
 
-            $essayIdx = 0;
             foreach ($quiz->questions as $question) {
                 $item = $question->bankItem;
                 if ($item->type === 'essay') {
-                    $answerText = $essayAnswers[$essayIdx % count($essayAnswers)];
-                    $essayIdx++;
                     QuizAnswer::updateOrCreate(
                         ['quiz_attempt_id' => $attempt->id, 'quiz_question_id' => $question->id],
                         [
-                            'text_answer' => $answerText,
-                            'awarded_points' => $studentIndex === 0 ? 9 : 8,
-                            'teacher_feedback' => 'Analisis konsep teknis sangat baik, tepat, dan runtut. Pertahankan pemahaman arsitektur ini.',
+                            'text_answer' => 'Saya menerapkan konsep dengan mengidentifikasi informasi, membandingkan pilihan, dan memeriksa kembali hasil berdasarkan bukti.',
+                            'awarded_points' => $studentIndex === 0 ? 8 : 7,
+                            'teacher_feedback' => 'Jawaban relevan; sertakan lebih banyak bukti atau contoh untuk memperkuat penjelasan.',
                             'saved_at' => now()->subDays(2),
                         ],
                     );
@@ -94,7 +83,7 @@ class Phase08GradebookSeeder extends Seeder
                 }
 
                 $correct = $item->options->firstWhere('is_correct', true);
-                $isCorrect = $studentIndex === 0 || ((int) $question->position + $studentIndex) % 6 !== 0;
+                $isCorrect = $studentIndex === 0 || ((int) $question->position + $studentIndex) % 8 !== 0;
                 $selected = $isCorrect ? $correct : $item->options->firstWhere('is_correct', false);
                 QuizAnswer::updateOrCreate(
                     ['quiz_attempt_id' => $attempt->id, 'quiz_question_id' => $question->id],
@@ -107,7 +96,7 @@ class Phase08GradebookSeeder extends Seeder
                 );
             }
 
-            $assignmentAverage = max(75, 95 - ($studentIndex * 4));
+            $assignmentAverage = max(70, 92 - ($studentIndex * 4));
             $quizAverage = $objectiveScore + $essayScore;
             $score = round(($assignmentAverage * 0.6) + ($quizAverage * 0.4), 2);
             DB::table('final_grade_records')->updateOrInsert(
@@ -128,4 +117,3 @@ class Phase08GradebookSeeder extends Seeder
         }
     }
 }
-

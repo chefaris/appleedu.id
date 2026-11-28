@@ -6,13 +6,15 @@ docs/*.pdf
 **/node_modules
 **/vendor
 source/frontend/dist
-source/backend/tests/
 source/backend/storage/
 source/backend/bootstrap/cache/*.php
 source/backend/database/*.sqlite
 source/backend/database/*.sqlite-*
+source/backend/database/appleedu_tenant_*
 source/backend/test_full.txt
 source/backend/testlog.txt
 source/backend/count())
 source/backend/toArray())
 *.zip
+*.tar.gz
+cookies.txt

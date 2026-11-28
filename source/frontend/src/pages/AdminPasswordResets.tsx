@@ -4,7 +4,6 @@ import AppShell from '@/components/layout/AppShell'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Button, Card, Input } from '@/components/ui'
 import { passwordResetRequestsApi, type PasswordResetRequest } from '@/features/admin/passwordResetRequestsApi'
-import { formatDateTime24 } from '@/lib/time'
 
 export default function AdminPasswordResets() {
   const [requests, setRequests] = useState<PasswordResetRequest[]>([])
@@ -85,7 +84,7 @@ export default function AdminPasswordResets() {
             <div className="min-w-0 flex-1">
               <h2 className="truncate font-semibold text-slate-900">{request.user.name}</h2>
               <p className="mt-1 truncate text-sm text-slate-600">{request.user.email}{request.user.username ? ` · ${request.user.username}` : ''}</p>
-              <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-400"><Clock3 size={13} />Permintaan {formatDateTime24(request.requested_at)}</p>
+              <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-400"><Clock3 size={13} />Permintaan {new Date(request.requested_at).toLocaleString('id-ID')}</p>
             </div>
             <Button variant="secondary" onClick={() => selectRequest(request.id)} aria-expanded={selectedId === request.id}>
               <KeyRound size={15} />{selectedId === request.id ? 'Tutup form' : 'Atur password'}

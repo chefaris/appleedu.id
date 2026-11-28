@@ -13,6 +13,7 @@ const TeacherDashboard = lazy(() => import('@/pages/TeacherDashboard'))
 const AdminDashboard = lazy(() => import('@/pages/AdminDashboard'))
 const SuperAdminDashboard = lazy(() => import('@/pages/SuperAdminDashboard'))
 const AdminAcademic = lazy(() => import('@/pages/AdminAcademic'))
+const AdminActivityLog = lazy(() => import('@/pages/AdminActivityLog'))
 const TeacherClassrooms = lazy(() => import('@/pages/TeacherClassrooms'))
 const TeacherClassroomEditor = lazy(() => import('@/pages/TeacherClassroomEditor'))
 const Courses = lazy(() => import('@/pages/Courses'))
@@ -29,6 +30,8 @@ const StudentQuizDetail = lazy(() => import('@/pages/StudentQuizDetail'))
 const StudentQuizAttempt = lazy(() => import('@/pages/StudentQuizAttempt'))
 const StudentQuizResult = lazy(() => import('@/pages/StudentQuizResult'))
 const Calendar = lazy(() => import('@/pages/Calendar'))
+const ClassSchedules = lazy(() => import('@/pages/ClassSchedules'))
+const ParentPortal = lazy(() => import('@/pages/ParentPortal'))
 const Grades = lazy(() => import('@/pages/Grades'))
 const TeacherGradebookDetail = lazy(() => import('@/pages/TeacherGradebookDetail'))
 const StudentGradeDetail = lazy(() => import('@/pages/StudentGradeDetail'))
@@ -71,6 +74,8 @@ function AppShell() {
         <Route path="/login" element={isLandlord ? <Navigate to="/superadmin/login" replace /> : <PublicOnly><Login portal="tenant" /></PublicOnly>} />
         <Route path="/superadmin/login" element={isLandlord ? <PublicOnly><SuperAdminLogin /></PublicOnly> : <Navigate to="/login" replace />} />
         <Route path="/forgot-password" element={isLandlord ? <Navigate to="/superadmin/login" replace /> : <ForgotPassword />} />
+        <Route path="/parent" element={isLandlord ? <Navigate to="/superadmin/login" replace /> : <ParentPortal />} />
+        <Route path="/portal-ortu" element={<Navigate to="/parent" replace />} />
 
         <Route element={<RequireAuth />}>
           <Route element={<RequirePortal portal="tenant" />}>
@@ -81,6 +86,7 @@ function AppShell() {
             <Route path="/admin" element={<RequireRole role="admin"><AdminDashboard /></RequireRole>} />
             <Route path="/admin/academic" element={<RequireRole role="admin"><AdminAcademic /></RequireRole>} />
             <Route path="/admin/password-resets" element={<RequireRole role="admin"><AdminPasswordResets /></RequireRole>} />
+            <Route path="/admin/activity-logs" element={<RequireRole role="admin"><AdminActivityLog /></RequireRole>} />
             <Route path="/courses" element={<RequireAnyRole roles={['admin', 'teacher', 'student']}><Courses /></RequireAnyRole>} />
             <Route path="/courses/:id" element={<RequireRole role="student"><CourseDetail /></RequireRole>} />
             <Route path="/courses/:courseId/materials/:materialId" element={<RequireRole role="student"><Material /></RequireRole>} />
@@ -96,6 +102,7 @@ function AppShell() {
             <Route path="/teacher/quiz-attempts/:attemptId" element={<RequireRole role="teacher"><TeacherQuizAttemptReview /></RequireRole>} />
             <Route path="/communications" element={<RequireAnyRole roles={['admin', 'teacher', 'student']}><Communications /></RequireAnyRole>} />
             <Route path="/attendance" element={<RequireAnyRole roles={['admin', 'teacher', 'student']}><Attendance /></RequireAnyRole>} />
+            <Route path="/schedules" element={<RequireAnyRole roles={['admin', 'teacher', 'student']}><ClassSchedules /></RequireAnyRole>} />
             <Route path="/calendar" element={<RequireAnyRole roles={['admin', 'teacher', 'student']}><Calendar /></RequireAnyRole>} />
             <Route path="/grades" element={<RequireAnyRole roles={['admin', 'teacher', 'student']}><Grades /></RequireAnyRole>} />
             <Route path="/grades/:classroomId" element={<RequireRole role="student"><StudentGradeDetail /></RequireRole>} />

@@ -13,9 +13,9 @@ class Classroom extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['school_id','teaching_assignment_id','created_by','title','code','description','status','published_at'];
+    protected $fillable = ['school_id','teaching_assignment_id','created_by','title','code','description','meeting_url','meeting_platform','is_meeting_active','status','published_at'];
 
-    protected function casts(): array { return ['published_at'=>'datetime']; }
+    protected function casts(): array { return ['published_at'=>'datetime','is_meeting_active'=>'boolean']; }
 
     public function school(): BelongsTo { return $this->belongsTo(School::class); }
     public function teachingAssignment(): BelongsTo { return $this->belongsTo(TeachingAssignment::class); }

@@ -4,10 +4,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Assignment;
 use App\Models\AssignmentAttachment;
 use App\Models\Classroom;
-use App\Services\AppleEduNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 class AssignmentController extends Controller
 {
@@ -60,20 +58,7 @@ class AssignmentController extends Controller
     {
         $item=$this->owned($request)->findOrFail($id); $data=$request->validate(['published'=>['required','boolean']]);
         if($data['published'] && !$item->allow_text && !$item->allow_link && !$item->allow_file) return response()->json(['message'=>'Aktifkan minimal satu metode pengumpulan tugas.'],422);
-        $newlyPublished = $data['published'] && $item->status !== 'published';
-        DB::transaction(function () use ($item, $data, $newlyPublished): void {
-            $item->update(['status'=>$data['published']?'published':'draft','published_at'=>$data['published']?now():null]);
-            if ($newlyPublished) {
-                app(AppleEduNotificationService::class)->notifyClassroomStudents(
-                    $item->classroom,
-                    'assignment',
-                    'Tugas baru: '.$item->title,
-                    'Tugas baru tersedia untuk dikerjakan.',
-                    '/assignments/'.$item->id,
-                    ['assignment_id' => $item->id],
-                );
-            }
-        });
+        $item->update(['status'=>$data['published']?'published':'draft','published_at'=>$data['published']?now():null]);
         return response()->json(['data'=>$item->fresh()]);
     }
     public function destroy(Request $request, int $id): JsonResponse

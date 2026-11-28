@@ -41,35 +41,83 @@ export default function TeacherDashboard() {
   const materials = useMemo(() => classes.reduce((total, item) => total + (item.materials_count ?? 0), 0), [classes])
   const name = user?.name?.trim().replace(/[.]+$/, '') || 'Guru'
 
-  return <AppShell title="Ringkasan Guru" hideSearch>
-    <PageHeader eyebrow="appleEdu • Kelas Digital" title={`Selamat datang, ${name}.`} description="Kelola kelas digital, susun materi, dan pantau kesiapan konten untuk siswa." action={<Link to="/teacher/classrooms"><Button><Plus size={16}/>Kelola kelas</Button></Link>}/>
-    {error && <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <Stat icon={<BookOpen/>} n={loading ? '…' : String(classes.length)} t="Kelas digital" note={loading ? 'Memuat' : `${published} dipublikasikan`}/>
-      <Stat icon={<CheckCircle2/>} n={loading ? '…' : String(materials)} t="Materi dibuat" note="Materi akademik"/>
-      <Stat icon={<ClipboardCheck/>} n={loading || pendingAssignments === null ? '…' : String(pendingAssignments)} t="Tugas perlu dinilai" note="Tugas terkumpul"/>
-      <Stat icon={<FileQuestion/>} n={loading || pendingQuizReviews === null ? '…' : String(pendingQuizReviews)} t="Kuis perlu dinilai" note="Jawaban kuis menunggu penilaian"/>
+  return <AppShell title="Ringkasan Guru">
+    <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <h2 className="text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">Selamat datang, {name}.</h2>
+        <p className="text-xs text-slate-500 mt-0.5">Kelola kelas digital, susun materi, dan pantau kesiapan konten untuk siswa.</p>
+      </div>
+      <Link to="/teacher/classrooms">
+        <Button size="sm" className="h-9 gap-1.5"><Plus size={15}/>Kelola kelas</Button>
+      </Link>
     </div>
-    <div className="mt-7 grid gap-5 xl:grid-cols-[1.35fr_.65fr]">
-      <Card className="p-5">
-        <SectionTitle eyebrow="Kelas digital" title="Kelas yang Anda kelola"/>
+    {error && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">{error}</div>}
+    <div className="grid gap-2.5 grid-cols-2 lg:grid-cols-4">
+      <Stat icon={<BookOpen size={16}/>} n={loading ? '…' : String(classes.length)} t="Kelas digital" note={loading ? 'Memuat' : `${published} dipublikasikan`}/>
+      <Stat icon={<CheckCircle2 size={16}/>} n={loading ? '…' : String(materials)} t="Materi dibuat" note="Materi akademik"/>
+      <Stat icon={<ClipboardCheck size={16}/>} n={loading || pendingAssignments === null ? '…' : String(pendingAssignments)} t="Tugas perlu dinilai" note="Submission terkirim"/>
+      <Stat icon={<FileQuestion size={16}/>} n={loading || pendingQuizReviews === null ? '…' : String(pendingQuizReviews)} t="Kuis perlu dinilai" note="Jawaban review"/>
+    </div>
+    <div className="mt-4 grid gap-3.5 lg:grid-cols-[1.25fr_.75fr]">
+      <Card className="p-3.5 border border-slate-200/90 shadow-2xs">
+        <SectionTitle title="Kelas yang Anda kelola"/>
         <div className="overflow-hidden rounded-xl border border-slate-100">
-          {loading ? <div className="space-y-3 p-4" aria-label="Memuat kelas"><div className="h-12 animate-pulse rounded-lg bg-slate-100"/><div className="h-12 animate-pulse rounded-lg bg-slate-100"/></div>
-            : classes.length ? classes.slice(0, 4).map((item, index) => <div className={`grid items-center gap-4 px-4 py-4 sm:grid-cols-[1fr_auto] ${index ? 'border-t border-slate-100' : ''}`} key={item.id}>
-              <div><div className="flex flex-wrap items-center gap-2"><b className="text-sm font-semibold text-slate-800">{item.title}</b><Badge tone={item.status === 'published' ? 'green' : 'amber'}>{item.status}</Badge></div><p className="mt-1 text-xs text-slate-400">{item.teaching_assignment?.class_group?.name} • {item.materials_count ?? 0} materi</p></div>
-              <Link to={`/teacher/classrooms/${item.id}`}><Button variant="dark" size="sm">Buka builder</Button></Link>
+          {loading ? <div className="space-y-2 p-3" aria-label="Memuat kelas"><div className="h-10 animate-pulse rounded-lg bg-slate-100"/><div className="h-10 animate-pulse rounded-lg bg-slate-100"/></div>
+            : classes.length ? classes.slice(0, 4).map((item, index) => <div className={`flex items-center justify-between gap-3 px-3 py-2.5 ${index ? 'border-t border-slate-100' : ''}`} key={item.id}>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <b className="truncate text-xs font-semibold text-slate-800">{item.title}</b>
+                  <Badge tone={item.status === 'published' ? 'green' : 'amber'}>{item.status}</Badge>
+                </div>
+                <p className="text-[11px] text-slate-400 mt-0.5">{item.teaching_assignment?.class_group?.name} • {item.materials_count ?? 0} materi</p>
+              </div>
+              <Link to={`/teacher/classrooms/${item.id}`} className="shrink-0">
+                <Button variant="dark" size="sm" className="h-7 px-2.5 text-[11px]">Buka builder</Button>
+              </Link>
             </div>)
-            : <div className="p-6 text-center text-xs text-slate-500">{error ? 'Kelas belum dapat dimuat.' : 'Belum ada kelas digital.'}</div>}
+            : <div className="p-4 text-center text-xs text-slate-500">{error ? 'Kelas belum dapat dimuat.' : 'Belum ada kelas digital.'}</div>}
         </div>
       </Card>
-      <Card className="p-5">
-        <SectionTitle eyebrow="Langkah berikutnya" title="Alur kerja guru"/>
-        <div className="space-y-3">{[['1', 'Buat bab', 'Susun topik belajar'], ['2', 'Tambah materi', 'Teks, video, PDF, tautan'], ['3', 'Publikasikan', 'Buka untuk siswa']].map(([number, title, description]) => <div key={number} className="flex gap-3 rounded-xl border border-slate-100 p-3"><div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-blue-50 text-xs font-bold text-blue-700">{number}</div><div><p className="text-sm font-semibold">{title}</p><p className="mt-1 text-xs text-slate-500">{description}</p></div></div>)}</div>
+      <Card className="p-3.5 border border-slate-200/90 shadow-2xs flex flex-col justify-between">
+        <div>
+          <SectionTitle title="Alur kerja guru"/>
+          <div className="space-y-1.5">
+            {[
+              ['1', 'Buat Bab / Topik', 'Susun alur bab pembelajaran di kelas.'],
+              ['2', 'Unggah Materi Ajar', 'Modul ajar teks, video, PDF, & tautan.'],
+              ['3', 'Beri Tugas & Kuis', 'Uji pemahaman siswa & periksa hasil.'],
+              ['4', 'Pantau di Gradebook', 'Rekap nilai akhir & cetak rapor siswa.'],
+            ].map(([number, title, description]) => (
+              <div key={number} className="flex items-center gap-2.5 rounded-xl border border-slate-100 bg-slate-50/50 p-2 text-xs">
+                <div className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-blue-50 text-[11px] font-bold text-blue-700">
+                  {number}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-slate-800 truncate text-xs">{title}</p>
+                  <p className="text-[10px] text-slate-400 truncate">{description}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </Card>
     </div>
   </AppShell>
 }
 
 function Stat({ icon, n, t, note }: { icon: ReactNode; n: string; t: string; note: string }) {
-  return <Card className="p-5"><div className="flex items-start justify-between"><div className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600">{icon}</div><span className="text-[11px] text-slate-400">{note}</span></div><p className="mt-5 text-2xl font-semibold tracking-tight">{n}</p><p className="mt-1 text-xs text-slate-500">{t}</p></Card>
+  return (
+    <Card className="p-3 border border-slate-200/90 shadow-2xs hover:border-slate-300 transition">
+      <div className="flex items-center gap-2.5">
+        <div className="grid h-8.5 w-8.5 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600 shadow-2xs">
+          {icon}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-lg font-bold font-mono tracking-tight text-slate-900 leading-none">{n}</p>
+          <p className="text-xs font-semibold text-slate-700 truncate mt-0.5">{t}</p>
+          <p className="text-[10px] text-slate-400 truncate mt-0.5">{note}</p>
+        </div>
+      </div>
+    </Card>
+  )
 }

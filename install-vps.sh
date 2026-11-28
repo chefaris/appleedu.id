@@ -34,19 +34,10 @@ if [[ ! "$EMAIL" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]]; then
   exit 1
 fi
 
-APP_PORT="${APP_PORT:-}"
+APP_PORT="8080"
 SUPERADMIN_DOMAIN="admin.$DOMAIN"
 LETSENCRYPT_LIVE="/etc/letsencrypt/live/$DOMAIN"
 NGINX_SITE="/etc/nginx/sites-available/appleedu"
-
-if [[ -z "$APP_PORT" && -f .env.production ]]; then
-  APP_PORT="$(grep '^APP_PORT=' .env.production | cut -d= -f2- | tr -d '\r' || true)"
-fi
-APP_PORT="${APP_PORT:-8080}"
-if [[ ! "$APP_PORT" =~ ^[1-9][0-9]{0,4}$ ]] || (( APP_PORT > 65535 )); then
-  echo "APP_PORT harus berupa port TCP antara 1 dan 65535."
-  exit 1
-fi
 
 set_env() {
   local key="$1" value="$2" file="$3"
@@ -81,29 +72,6 @@ fi
 
 $SUDO systemctl enable --now docker
 
-if command -v ss >/dev/null 2>&1 && $SUDO ss -ltnH "sport = :$APP_PORT" | grep -q .; then
-  echo "Port $APP_PORT sudah digunakan. Pilih port loopback lain pada .env.production atau environment APP_PORT."
-  exit 1
-fi
-
-if command -v nginx >/dev/null 2>&1; then
-  if ! NGINX_CONFIG="$($SUDO nginx -T 2>/dev/null)"; then
-    echo "Tidak dapat memeriksa konfigurasi Nginx yang aktif; hentikan instalasi sebelum mengubah host."
-    exit 1
-  fi
-  if printf '%s\n' "$NGINX_CONFIG" | awk -v port="$APP_PORT" '
-    /^# configuration file / {
-      skip = index($0, "/sites-enabled/appleedu:") > 0
-      next
-    }
-    !skip && $0 ~ "proxy_pass[[:space:]]+http://(127[.]0[.]0[.]1|localhost):" port "([/;[:space:]]|$)" { found = 1 }
-    END { exit found ? 0 : 1 }
-  '; then
-    echo "Port $APP_PORT sudah menjadi upstream Nginx site lain. Pilih APP_PORT yang tidak digunakan."
-    exit 1
-  fi
-fi
-
 if [[ ! -f .env.production ]]; then
   cp .env.production.example .env.production
 fi
@@ -136,7 +104,7 @@ set_env SESSION_SECURE_COOKIE true .env.production
 
 # Validate Compose before making changes.
 echo "==> [3/10] Memvalidasi Docker Compose"
-$SUDO docker compose --env-file .env.production -f docker-compose.production.yml config >/dev/null
+docker compose --env-file .env.production -f docker-compose.production.yml config >/dev/null
 
 echo "==> [4/10] Membangun image appleEdu production"
 $SUDO docker compose --env-file .env.production -f docker-compose.production.yml build --pull
@@ -167,6 +135,7 @@ else
 fi
 sed -e "s/__DOMAIN__/$DOMAIN/g" -e "s/__APP_PORT__/$APP_PORT/g" "$NGINX_TEMPLATE" | $SUDO tee "$NGINX_SITE" >/dev/null
 $SUDO ln -sfn "$NGINX_SITE" /etc/nginx/sites-enabled/appleedu
+$SUDO rm -f /etc/nginx/sites-enabled/default
 $SUDO nginx -t
 $SUDO systemctl enable --now nginx
 $SUDO systemctl reload nginx

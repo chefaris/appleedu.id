@@ -24,6 +24,8 @@ source/backend/public/storage
 *.dump
 *.sql.gz
 *.zip
+*.tar.gz
+source/backend/database/appleedu_tenant_*
 source/backend/test_full.txt
 source/backend/testlog.txt
 source/backend/count())
@@ -31,8 +33,11 @@ source/backend/toArray())
 backups/*
 docs/*.docx
 docs/*.pdf
+cookies.txt
+0
 
 # Local editor and operating-system files
+.vscode/
 .DS_Store
 Thumbs.db
 desktop.ini
