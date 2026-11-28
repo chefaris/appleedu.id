@@ -1092,8 +1092,8 @@ export default function AdminLearningAnalytics() {
         <BatchStudentReportsModal
           isOpen={showBatchReportsModal}
           onClose={() => setShowBatchReportsModal(false)}
-          classroomId={classDetail.id}
-          classroomName={classDetail.name}
+          classroomId={classDetail.classroom.id}
+          classroomName={classDetail.classroom.title}
           studentList={classDetail.students}
           templateConfig={reportTemplate || undefined}
         />

@@ -508,7 +508,7 @@ export function WhatsAppBroadcastPanel({ initialClassGroupId }: Props) {
               {logs.map((log) => (
                 <div key={log.id} className="py-2.5 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-semibold text-slate-900 truncate">{log.recipient_name} ({log.phone})</p>
+                    <p className="font-semibold text-slate-900 truncate">{log.recipient_name} ({log.recipient_phone})</p>
                     <p className="text-[11px] text-slate-500 truncate">{log.message_body}</p>
                   </div>
                   <div className="text-right shrink-0">

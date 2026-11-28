@@ -53,7 +53,7 @@ const tabGroups: TabGroup[] = [
 ]
 
 const tabs: [Tab, string, ReactNode][] = tabGroups.flatMap((g) =>
-  g.items.map((i) => [i.id, i.label, i.icon])
+  g.items.map((i) => [i.id, i.label, i.icon] as [Tab, string, ReactNode])
 )
 
 export default function AdminAcademic(){

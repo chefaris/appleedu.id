@@ -1031,7 +1031,7 @@ function MaterialViewerModal({
             )}
 
             {(m.type === 'file' || m.type === 'pdf') && (m.file_url || m.external_url) && (
-              <a href={m.file_url || m.external_url} target="_blank" rel="noreferrer" download>
+              <a href={(m.file_url || m.external_url) ?? undefined} target="_blank" rel="noreferrer" download>
                 <Button variant="secondary" size="sm" className="h-8 gap-1.5 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">
                   <Download size={13} />
                   <span>Unduh {m.type === 'pdf' ? 'PDF' : 'File'}</span>
@@ -1242,7 +1242,7 @@ function MaterialForm({
   const [error, setError] = useState('')
 
   // Handle Type Change with strict field cleanup
-  function handleTypeChange(newType: string) {
+  function handleTypeChange(newType: 'link' | 'text' | 'file' | 'video' | 'pdf') {
     setForm((v) => ({
       ...v,
       type: newType,
@@ -1301,7 +1301,7 @@ function MaterialForm({
           <span className="mb-1 block text-[11px] font-semibold text-slate-600">Tipe Materi</span>
           <select
             value={form.type}
-            onChange={(e) => handleTypeChange(e.target.value)}
+            onChange={(e) => handleTypeChange(e.target.value as 'link' | 'text' | 'file' | 'video' | 'pdf')}
             className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-hidden"
           >
             {materialTypes.map(([v, l]) => (
