@@ -30,9 +30,16 @@ export type ManagedTenant = {
   name: string
   school_code: string | null
   status: string
-  initial_admin: { name: string; email: string } | null
+  initial_admin: { name: string; email: string; username?: string } | null
   domain: string | null
-  plan: { id: number; name: string; price_yearly: number } | null
+  plan: {
+    id: number
+    name: string
+    price_yearly: number
+    max_students?: number
+    max_storage_gb?: number
+    max_concurrent_cbt?: number
+  } | null
   subscription: {
     id: number
     starts_at: string | null

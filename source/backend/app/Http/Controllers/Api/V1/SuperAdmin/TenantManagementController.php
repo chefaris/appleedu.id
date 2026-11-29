@@ -151,6 +151,9 @@ class TenantManagementController extends Controller
                         'id' => $subscription->plan->id,
                         'name' => $subscription->plan->name,
                         'price_yearly' => (float) $subscription->plan->price_yearly,
+                        'max_students' => (int) $subscription->plan->max_students,
+                        'max_storage_gb' => (int) $subscription->plan->max_storage_gb,
+                        'max_concurrent_cbt' => (int) $subscription->plan->max_concurrent_cbt,
                     ] : null,
                     'subscription' => $subscription ? [
                         'id' => $subscription->id,
