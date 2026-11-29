@@ -57,6 +57,10 @@ Route::prefix('v1')->group(function () {
         Route::post('/tenants', [TenantManagementController::class, 'store']);
         Route::post('/tenants/{tenant}/retry', [TenantManagementController::class, 'retry']);
         Route::patch('/tenants/{tenant}', [TenantManagementController::class, 'update']);
+        Route::get('/invoices', [TenantManagementController::class, 'invoices']);
+        Route::post('/invoices', [TenantManagementController::class, 'storeInvoice']);
+        Route::patch('/invoices/{invoice}', [TenantManagementController::class, 'updateInvoice']);
+        Route::delete('/invoices/{invoice}', [TenantManagementController::class, 'destroyInvoice']);
     });
 
     Route::middleware(['tenant.required', 'auth:sanctum', 'enforce_subscription_quota'])->group(function () {

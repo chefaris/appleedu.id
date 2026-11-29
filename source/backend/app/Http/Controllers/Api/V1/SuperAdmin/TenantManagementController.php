@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Domain;
 use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
+use App\Models\TenantInvoice;
 use App\Models\TenantSubscription;
 use App\Services\TenantProvisioningService;
 use Illuminate\Http\JsonResponse;
@@ -307,6 +308,130 @@ class TenantManagementController extends Controller
         return response()->json([
             'message' => 'Status dan billing sekolah berhasil diperbarui.',
             'data' => ['id' => $updatedTenant->id, 'status' => $updatedTenant->status],
+        ]);
+    }
+
+    public function invoices(Request $request): JsonResponse
+    {
+        $query = TenantInvoice::query()
+            ->with(['tenant:id,name,school_code', 'plan:id,name,price_yearly'])
+            ->when($request->filled('tenant_id'), fn ($q) => $q->where('tenant_id', $request->query('tenant_id')))
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->query('status')))
+            ->when($request->filled('search'), function ($q) use ($request) {
+                $search = trim((string) $request->query('search'));
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('invoice_number', 'like', "%{$search}%")
+                        ->orWhere('title', 'like', "%{$search}%")
+                        ->orWhereHas('tenant', fn ($t) => $t->where('name', 'like', "%{$search}%")->orWhere('id', 'like', "%{$search}%"));
+                });
+            })
+            ->latest('id');
+
+        $invoices = $query->paginate(min(max($request->integer('per_page', 25), 1), 100));
+
+        return response()->json([
+            'data' => $invoices->items(),
+            'meta' => [
+                'current_page' => $invoices->currentPage(),
+                'last_page' => $invoices->lastPage(),
+                'per_page' => $invoices->perPage(),
+                'total' => $invoices->total(),
+            ],
+        ]);
+    }
+
+    public function storeInvoice(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'tenant_id' => ['required', 'string', 'exists:tenants,id'],
+            'plan_id' => ['nullable', 'integer', 'exists:subscription_plans,id'],
+            'title' => ['required', 'string', 'max:255'],
+            'amount' => ['required', 'numeric', 'min:0'],
+            'due_date' => ['required', 'date'],
+            'period_start' => ['nullable', 'date'],
+            'period_end' => ['nullable', 'date'],
+            'payment_method' => ['nullable', 'string', 'max:100'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+            'items' => ['nullable', 'array'],
+        ]);
+
+        $invoiceCountToday = TenantInvoice::query()
+            ->whereDate('created_at', now()->toDateString())
+            ->count() + 1;
+        $invoiceNumber = sprintf('INV-%s-%04d', now()->format('Ym'), $invoiceCountToday);
+
+        $invoice = TenantInvoice::query()->create([
+            'invoice_number' => $invoiceNumber,
+            'tenant_id' => $data['tenant_id'],
+            'plan_id' => $data['plan_id'] ?? null,
+            'title' => $data['title'],
+            'amount' => $data['amount'],
+            'status' => 'unpaid',
+            'period_start' => $data['period_start'] ?? null,
+            'period_end' => $data['period_end'] ?? null,
+            'due_date' => $data['due_date'],
+            'payment_method' => $data['payment_method'] ?? 'Transfer Bank',
+            'notes' => $data['notes'] ?? null,
+            'items' => $data['items'] ?? null,
+        ]);
+
+        return response()->json([
+            'message' => "Invoice {$invoice->invoice_number} berhasil dibuat.",
+            'data' => $invoice->load(['tenant:id,name,school_code', 'plan:id,name']),
+        ], 201);
+    }
+
+    public function updateInvoice(Request $request, int $invoice): JsonResponse
+    {
+        $record = TenantInvoice::query()->findOrFail($invoice);
+
+        $data = $request->validate([
+            'status' => ['sometimes', 'string', 'in:unpaid,paid,overdue,cancelled'],
+            'paid_at' => ['nullable', 'date'],
+            'payment_method' => ['nullable', 'string', 'max:100'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        if (isset($data['status']) && $data['status'] === 'paid' && $record->status !== 'paid') {
+            $record->paid_at = $data['paid_at'] ?? now();
+            $tenant = Tenant::query()->find($record->tenant_id);
+            if ($tenant) {
+                if (in_array($tenant->status, ['suspended', 'expired', 'trial'], true)) {
+                    $tenant->status = 'active';
+                    $tenant->save();
+                }
+                if ($record->period_end) {
+                    $subscription = TenantSubscription::query()
+                        ->where('tenant_id', $tenant->id)
+                        ->latest('id')
+                        ->first();
+                    if ($subscription) {
+                        $subscription->ends_at = $record->period_end;
+                        $subscription->is_active = true;
+                        if ($record->plan_id) {
+                            $subscription->plan_id = $record->plan_id;
+                        }
+                        $subscription->save();
+                    }
+                }
+            }
+        }
+
+        $record->update($data);
+
+        return response()->json([
+            'message' => "Invoice {$record->invoice_number} berhasil diperbarui.",
+            'data' => $record->load(['tenant:id,name,school_code', 'plan:id,name']),
+        ]);
+    }
+
+    public function destroyInvoice(int $invoice): JsonResponse
+    {
+        $record = TenantInvoice::query()->findOrFail($invoice);
+        $record->delete();
+
+        return response()->json([
+            'message' => 'Invoice berhasil dihapus.',
         ]);
     }
 

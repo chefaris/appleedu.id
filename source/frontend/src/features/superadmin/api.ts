@@ -50,6 +50,27 @@ export type ManagedTenant = {
   billing_status: 'inactive' | 'expired' | 'expiring' | 'current'
 }
 
+export type TenantInvoice = {
+  id: number
+  invoice_number: string
+  tenant_id: string
+  plan_id: number | null
+  title: string
+  amount: number
+  status: 'unpaid' | 'paid' | 'overdue' | 'cancelled'
+  period_start: string | null
+  period_end: string | null
+  due_date: string
+  paid_at: string | null
+  payment_method: string | null
+  notes: string | null
+  items: Array<{ description: string; quantity: number; unit_price: number; total: number }> | null
+  created_at: string
+  updated_at: string
+  tenant?: { id: string; name: string; school_code: string | null }
+  plan?: { id: number; name: string; price_yearly: number }
+}
+
 export type TenantListMeta = {
   current_page: number
   last_page: number
@@ -82,6 +103,43 @@ export const superAdminApi = {
     apiRequest<{ message: string; data: { id: string; status: string } }>(`/superadmin/tenants/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
+    }),
+  invoices: (params: { search?: string; status?: string; tenant_id?: string; page?: number } = {}) => {
+    const query = new URLSearchParams()
+    Object.entries(params).forEach(([key, value]) => {
+      if (value) query.set(key, String(value))
+    })
+    return apiRequest<{ data: TenantInvoice[]; meta: TenantListMeta }>(`/superadmin/invoices${query.size ? `?${query}` : ''}`)
+  },
+  createInvoice: (payload: {
+    tenant_id: string
+    plan_id?: number
+    title: string
+    amount: number
+    due_date: string
+    period_start?: string
+    period_end?: string
+    payment_method?: string
+    notes?: string
+    items?: Array<{ description: string; quantity: number; unit_price: number; total: number }>
+  }) =>
+    apiRequest<{ message: string; data: TenantInvoice }>('/superadmin/invoices', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateInvoice: (id: number, payload: {
+    status?: 'unpaid' | 'paid' | 'overdue' | 'cancelled'
+    paid_at?: string
+    payment_method?: string
+    notes?: string
+  }) =>
+    apiRequest<{ message: string; data: TenantInvoice }>(`/superadmin/invoices/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  deleteInvoice: (id: number) =>
+    apiRequest<{ message: string }>(`/superadmin/invoices/${id}`, {
+      method: 'DELETE',
     }),
   createPlan: (payload: Omit<PlanPayload, 'is_active'>) =>
     apiRequest<{ message: string; data: SubscriptionPlan }>('/superadmin/plans', {

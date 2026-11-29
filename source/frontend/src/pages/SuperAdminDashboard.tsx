@@ -1,9 +1,11 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import {
-  Activity, AlertTriangle, BadgeDollarSign, Building2, CalendarClock, Check,
-  ChevronLeft, ChevronRight, Copy, CreditCard, ExternalLink, Gauge,
-  Globe, HardDrive, LogOut, Megaphone, Plus, RefreshCw, Search,
-  Server, ShieldCheck, SlidersHorizontal, Sparkles, Users, X,
+  Activity, AlertTriangle, ArrowRight, BadgeDollarSign, Building2, Calendar,
+  CalendarClock, Check, CheckCircle2, ChevronLeft, ChevronRight, Clock,
+  Copy, CreditCard, DollarSign, Download, ExternalLink, FileText, Filter,
+  Gauge, Globe, HardDrive, LogOut, Mail, Megaphone, Phone, Plus,
+  Printer, RefreshCw, Search, Server, Share2, ShieldCheck,
+  SlidersHorizontal, Sparkles, Trash2, Users, X,
 } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/features/auth/AuthContext'
@@ -13,6 +15,7 @@ import {
   type PlanPayload,
   type SubscriptionPlan,
   type SuperAdminOverview,
+  type TenantInvoice,
   type TenantListMeta,
 } from '@/features/superadmin/api'
 
@@ -34,13 +37,25 @@ type AnnouncementConfig = {
   level: 'info' | 'warning' | 'maintenance'
 }
 
+type InvoiceFormState = {
+  tenant_id: string
+  plan_id: string
+  title: string
+  amount: string
+  due_date: string
+  period_start: string
+  period_end: string
+  payment_method: string
+  notes: string
+}
+
 const navigation: { id: PortalView; label: string; icon: typeof Gauge }[] = [
   { id: 'overview', label: 'Ringkasan', icon: Gauge },
   { id: 'schools', label: 'Sekolah & Subdomain', icon: Building2 },
   { id: 'trials', label: 'Masa Trial', icon: Sparkles },
   { id: 'expiring', label: 'Akan Kedaluwarsa', icon: CalendarClock },
-  { id: 'expired', label: 'Kedaluwarsa', icon: AlertTriangle },
-  { id: 'billing', label: 'Billing & Siklus', icon: CreditCard },
+  { id: 'expired', label: 'Kedaluwarsa & Suspended', icon: AlertTriangle },
+  { id: 'billing', label: 'Billing & Penagihan', icon: CreditCard },
   { id: 'plans', label: 'Katalog Paket', icon: SlidersHorizontal },
 ]
 
@@ -101,6 +116,17 @@ function getTenantPortalUrl(tenant: ManagedTenant): string {
   return `https://${tenant.domain}`
 }
 
+function getWhatsAppInvoiceMessage(invoice: TenantInvoice): string {
+  const schoolName = invoice.tenant?.name || 'Sekolah'
+  const invNumber = invoice.invoice_number
+  const title = invoice.title
+  const amount = currency(invoice.amount)
+  const dueDate = invoice.due_date
+  const period = invoice.period_start && invoice.period_end ? `${invoice.period_start} s/d ${invoice.period_end}` : '-'
+
+  return `Halo Bapak/Ibu Pimpinan & Pengelola Keuangan ${schoolName},\n\nBerikut kami sampaikan rincian tagihan langganan portal aplikasi pendidikan appleEdu:\n\n📄 *No. Invoice:* ${invNumber}\n📌 *Layanan:* ${title}\n⏳ *Periode:* ${period}\n💰 *Total Tagihan:* ${amount}\n📅 *Batas Jatuh Tempo:* ${dueDate}\n\n*Rekening Pembayaran Resmi:*\nBank BCA: 800-1234-567\nBank Mandiri: 137-00-9876543-2\na.n. PT AppleEdu Teknologi Indonesia\n\nSetelah pembayaran ditransfer, mohon konfirmasi bukti transaksi dengan membalas pesan ini agar layanan langsung diperpanjang secara otomatis. Terima kasih.`
+}
+
 export default function SuperAdminDashboard() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -112,23 +138,50 @@ export default function SuperAdminDashboard() {
   const [plans, setPlans] = useState<SubscriptionPlan[]>([])
   const [tenants, setTenants] = useState<ManagedTenant[]>([])
   const [tenantMeta, setTenantMeta] = useState<TenantListMeta | null>(null)
+  const [invoices, setInvoices] = useState<TenantInvoice[]>([])
+  const [invoiceMeta, setInvoiceMeta] = useState<TenantListMeta | null>(null)
+
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
-  // Filter & pagination states
+  // Filters for Tenants
   const [tenantSearch, setTenantSearch] = useState('')
   const [tenantStatus, setTenantStatus] = useState('')
   const [tenantPlan, setTenantPlan] = useState('')
   const [tenantPage, setTenantPage] = useState(1)
 
-  // Drawer / Modal states
+  // Filters for Invoices
+  const [invoiceSearch, setInvoiceSearch] = useState('')
+  const [invoiceStatus, setInvoiceStatus] = useState('')
+  const [invoicePage, setInvoicePage] = useState(1)
+
+  // Drawer / Modals
   const [isAddSchoolOpen, setIsAddSchoolOpen] = useState(false)
   const [schoolForm, setSchoolForm] = useState({ name: '', subdomain: '', school_code: '', admin_name: '', admin_email: '', plan_id: '' })
   const [newTenantCredentials, setNewTenantCredentials] = useState<{ domain: string; adminEmail: string; password: string; name: string } | null>(null)
+
   const [editingBillingTenant, setEditingBillingTenant] = useState<ManagedTenant | null>(null)
   const [billingModalForm, setBillingModalForm] = useState({ planId: '', endsAt: '', graceEndsAt: '' })
+
+  // Invoice Creation Modal
+  const [isCreateInvoiceOpen, setIsCreateInvoiceOpen] = useState(false)
+  const [invoiceForm, setInvoiceForm] = useState<InvoiceFormState>({
+    tenant_id: '',
+    plan_id: '',
+    title: '',
+    amount: '',
+    due_date: new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0],
+    period_start: new Date().toISOString().split('T')[0],
+    period_end: new Date(Date.now() + 365 * 86400000).toISOString().split('T')[0],
+    payment_method: 'Transfer Bank Mandiri / BCA',
+    notes: 'Pembayaran tagihan tahunan sistem portal akademik appleEdu.',
+  })
+
+  // Viewing / Printing Invoice
+  const [viewingInvoice, setViewingInvoice] = useState<TenantInvoice | null>(null)
+  const [copiedInvoiceId, setCopiedInvoiceId] = useState<number | null>(null)
 
   // Plan editing
   const [planForm, setPlanForm] = useState<PlanForm>(emptyPlanForm)
@@ -141,7 +194,7 @@ export default function SuperAdminDashboard() {
       const saved = localStorage.getItem('appleedu_saas_announcement')
       if (saved) return JSON.parse(saved)
     } catch {
-      // fallback
+      //
     }
     return { active: false, title: 'Pemeliharaan Terjadwal', message: 'Sistem appleEdu akan melakukan pemeliharaan infrastruktur rutin pada akhir pekan.', level: 'maintenance' }
   })
@@ -172,11 +225,29 @@ export default function SuperAdminDashboard() {
     setTenantMeta(response.meta)
   }
 
+  async function loadInvoices(page = invoicePage) {
+    try {
+      const response = await superAdminApi.invoices({
+        search: invoiceSearch.trim() || undefined,
+        status: invoiceStatus || undefined,
+        page,
+      })
+      setInvoices(response.data)
+      setInvoiceMeta(response.meta)
+    } catch {
+      // Table may be empty or migrating
+    }
+  }
+
   async function load() {
     setLoading(true)
     setError('')
     try {
-      await Promise.all([loadOverviewAndPlans(), loadTenants(tenantPage)])
+      await Promise.all([
+        loadOverviewAndPlans(),
+        loadTenants(tenantPage),
+        loadInvoices(invoicePage),
+      ])
     } catch (cause) {
       setError(errorMessage(cause))
     } finally {
@@ -200,12 +271,21 @@ export default function SuperAdminDashboard() {
     return () => window.clearTimeout(timer)
   }, [view, tenantSearch, tenantStatus, tenantPlan, tenantPage])
 
+  useEffect(() => {
+    if (view === 'billing' || view === 'overview') {
+      void loadInvoices(invoicePage)
+    }
+  }, [view, invoiceSearch, invoiceStatus, invoicePage])
+
   function selectView(nextView: PortalView) {
     setSearchParams(nextView === 'overview' ? {} : { view: nextView })
     setTenantPage(1)
     setTenantStatus('')
     setTenantSearch('')
     setTenantPlan('')
+    setInvoicePage(1)
+    setInvoiceSearch('')
+    setInvoiceStatus('')
   }
 
   async function signOut() {
@@ -310,6 +390,125 @@ export default function SuperAdminDashboard() {
     }
   }
 
+  // Generate / Create Invoice Action
+  function triggerCreateInvoice(prefillTenant?: ManagedTenant) {
+    if (prefillTenant) {
+      const plan = plans.find(p => p.id === prefillTenant.plan?.id) || plans[0]
+      setInvoiceForm({
+        tenant_id: prefillTenant.id,
+        plan_id: plan ? String(plan.id) : '',
+        title: `Tagihan Langganan ${plan?.name ?? 'SaaS'} - ${prefillTenant.name}`,
+        amount: plan ? String(plan.price_yearly) : '12000000',
+        due_date: new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0],
+        period_start: prefillTenant.subscription?.ends_at || new Date().toISOString().split('T')[0],
+        period_end: new Date(Date.now() + 365 * 86400000).toISOString().split('T')[0],
+        payment_method: 'Transfer Bank Mandiri / BCA',
+        notes: `Tagihan perpanjangan langganan portal akademik appleEdu untuk ${prefillTenant.name}.`,
+      })
+    } else {
+      const defaultTenant = tenants[0]
+      const defaultPlan = plans[0]
+      setInvoiceForm({
+        tenant_id: defaultTenant?.id || '',
+        plan_id: defaultPlan ? String(defaultPlan.id) : '',
+        title: defaultPlan ? `Tagihan Langganan ${defaultPlan.name}` : 'Tagihan Langganan Tahunan appleEdu',
+        amount: defaultPlan ? String(defaultPlan.price_yearly) : '12000000',
+        due_date: new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0],
+        period_start: new Date().toISOString().split('T')[0],
+        period_end: new Date(Date.now() + 365 * 86400000).toISOString().split('T')[0],
+        payment_method: 'Transfer Bank Mandiri / BCA',
+        notes: 'Tagihan resmi portal akademik appleEdu.',
+      })
+    }
+    setIsCreateInvoiceOpen(true)
+  }
+
+  async function handleCreateInvoice(e: FormEvent) {
+    e.preventDefault()
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      const res = await superAdminApi.createInvoice({
+        tenant_id: invoiceForm.tenant_id,
+        plan_id: invoiceForm.plan_id ? Number(invoiceForm.plan_id) : undefined,
+        title: invoiceForm.title.trim(),
+        amount: Number(invoiceForm.amount),
+        due_date: invoiceForm.due_date,
+        period_start: invoiceForm.period_start || undefined,
+        period_end: invoiceForm.period_end || undefined,
+        payment_method: invoiceForm.payment_method,
+        notes: invoiceForm.notes,
+      })
+      setNotice(`Tagihan ${res.data.invoice_number} berhasil dibuat untuk ${res.data.tenant?.name || 'Tenant'}.`)
+      setIsCreateInvoiceOpen(false)
+      await loadInvoices(1)
+      setInvoicePage(1)
+      if (view !== 'billing') {
+        selectView('billing')
+      }
+    } catch (cause) {
+      setError(errorMessage(cause))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleMarkPaid(invoice: TenantInvoice) {
+    setError('')
+    setNotice('')
+    try {
+      const res = await superAdminApi.updateInvoice(invoice.id, { status: 'paid' })
+      setNotice(`Invoice ${invoice.invoice_number} berhasil ditandai LUNAS dan langganan diperpanjang.`)
+      await Promise.all([loadInvoices(), loadTenants(), loadOverviewAndPlans()])
+      if (viewingInvoice?.id === invoice.id) {
+        setViewingInvoice(res.data)
+      }
+    } catch (cause) {
+      setError(errorMessage(cause))
+    }
+  }
+
+  async function handleDeleteInvoice(invoice: TenantInvoice) {
+    if (!confirm(`Hapus invoice ${invoice.invoice_number}?`)) return
+    setError('')
+    setNotice('')
+    try {
+      await superAdminApi.deleteInvoice(invoice.id)
+      setNotice(`Invoice ${invoice.invoice_number} berhasil dihapus.`)
+      await loadInvoices()
+      if (viewingInvoice?.id === invoice.id) {
+        setViewingInvoice(null)
+      }
+    } catch (cause) {
+      setError(errorMessage(cause))
+    }
+  }
+
+  function handleCopyWhatsApp(invoice: TenantInvoice) {
+    const text = getWhatsAppInvoiceMessage(invoice)
+    void navigator.clipboard.writeText(text)
+    setCopiedInvoiceId(invoice.id)
+    setTimeout(() => setCopiedInvoiceId(null), 3000)
+  }
+
+  async function extendTrial(tenant: ManagedTenant, days = 7) {
+    setError('')
+    setNotice('')
+    try {
+      const currentEnds = tenant.subscription?.ends_at ? new Date(tenant.subscription.ends_at) : new Date()
+      const newEnds = new Date(currentEnds.getTime() + days * 86400000).toISOString().split('T')[0]
+      await superAdminApi.updateTenant(tenant.id, {
+        status: 'trial',
+        ends_at: newEnds,
+      })
+      setNotice(`Masa trial ${tenant.name} berhasil diperpanjang +${days} hari (s/d ${newEnds}).`)
+      await Promise.all([loadOverviewAndPlans(), loadTenants()])
+    } catch (cause) {
+      setError(errorMessage(cause))
+    }
+  }
+
   async function savePlan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSaving(true)
@@ -358,7 +557,6 @@ export default function SuperAdminDashboard() {
 
   const rootDomain = overview?.root_domain || 'appleedu.id'
   const currentNav = navigation.find(item => item.id === view)!
-  const hasSchoolList = view === 'schools' || view === 'trials' || view === 'expiring' || view === 'expired' || view === 'billing'
 
   return (
     <div className="min-h-screen bg-[#F6F8FB] font-sans text-slate-800 lg:grid lg:grid-cols-[250px_1fr]">
@@ -378,7 +576,7 @@ export default function SuperAdminDashboard() {
           </div>
         </div>
 
-        {/* Server & Node Status */}
+        {/* Server Status */}
         <div className="mx-4 mt-4 rounded-xl border border-slate-800 bg-slate-900/60 p-3">
           <div className="flex items-center justify-between text-[11px]">
             <span className="flex items-center gap-1.5 text-slate-300">
@@ -393,9 +591,9 @@ export default function SuperAdminDashboard() {
           <p className="mt-1 text-[10px] text-slate-400 truncate font-mono">host: {rootDomain}</p>
         </div>
 
-        {/* Nav Items */}
+        {/* Navigation Menu */}
         <div className="mt-5 px-3">
-          <p className="px-3 text-[10px] font-bold uppercase tracking-[.15em] text-slate-400">Menu Kontrol</p>
+          <p className="px-3 text-[10px] font-bold uppercase tracking-[.15em] text-slate-400">Modul Manajemen</p>
           <nav className="mt-2 space-y-1">
             {navigation.map(({ id, label, icon: Icon }) => {
               const active = view === id
@@ -423,9 +621,14 @@ export default function SuperAdminDashboard() {
                       {overview?.expiring}
                     </span>
                   )}
-                  {id === 'expired' && (overview?.expired ?? 0) > 0 && (
+                  {id === 'expired' && (overview?.suspended ?? 0) > 0 && (
                     <span className="rounded-full bg-red-400/20 px-1.5 py-0.5 text-[10px] font-bold text-red-300">
-                      {overview?.expired}
+                      {overview?.suspended}
+                    </span>
+                  )}
+                  {id === 'billing' && invoices.filter(i => i.status === 'unpaid').length > 0 && (
+                    <span className="rounded-full bg-emerald-400/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                      {invoices.filter(i => i.status === 'unpaid').length} tagihan
                     </span>
                   )}
                 </button>
@@ -434,10 +637,24 @@ export default function SuperAdminDashboard() {
           </nav>
         </div>
 
-        {/* Impersonation & Global Action Quick Tools */}
+        {/* Action Shortcuts */}
         <div className="mt-6 px-3">
-          <p className="px-3 text-[10px] font-bold uppercase tracking-[.15em] text-slate-400">Superpower SaaS</p>
+          <p className="px-3 text-[10px] font-bold uppercase tracking-[.15em] text-slate-400">Aksi Cepat SaaS</p>
           <div className="mt-2 space-y-1">
+            <button
+              onClick={() => triggerCreateInvoice()}
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition"
+            >
+              <DollarSign size={15} className="text-emerald-400" />
+              <span>Generate Billing Baru</span>
+            </button>
+            <button
+              onClick={() => setIsAddSchoolOpen(true)}
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition"
+            >
+              <Plus size={15} className="text-blue-400" />
+              <span>Daftarkan Sekolah</span>
+            </button>
             <button
               onClick={() => setIsAnnouncementOpen(true)}
               className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition"
@@ -445,13 +662,6 @@ export default function SuperAdminDashboard() {
               <Megaphone size={15} className="text-amber-400" />
               <span>Siaran Pengumuman</span>
               {announcement.active && <span className="ml-auto h-2 w-2 rounded-full bg-amber-400" />}
-            </button>
-            <button
-              onClick={() => setIsAddSchoolOpen(true)}
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition"
-            >
-              <Plus size={15} className="text-emerald-400" />
-              <span>Tambah Sekolah Baru</span>
             </button>
           </div>
         </div>
@@ -491,12 +701,20 @@ export default function SuperAdminDashboard() {
 
           <div className="flex items-center gap-2">
             <button
+              onClick={() => triggerCreateInvoice()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 transition"
+            >
+              <DollarSign size={14} />
+              <span className="hidden sm:inline">Generate Billing</span>
+              <span className="sm:hidden">Tagihan</span>
+            </button>
+
+            <button
               onClick={() => setIsAddSchoolOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-blue-700 transition"
             >
               <Plus size={14} />
-              <span className="hidden sm:inline">Daftarkan Sekolah</span>
-              <span className="sm:hidden">Tambah</span>
+              <span className="hidden sm:inline">Tambah Sekolah</span>
             </button>
 
             <button
@@ -518,7 +736,7 @@ export default function SuperAdminDashboard() {
           </div>
         </header>
 
-        {/* Mobile Horizontal Subnav */}
+        {/* Mobile Subnav */}
         <nav className="flex gap-1 overflow-x-auto border-b border-slate-200 bg-white px-3 py-1.5 lg:hidden">
           {navigation.map(({ id, label }) => (
             <button
@@ -533,7 +751,7 @@ export default function SuperAdminDashboard() {
           ))}
         </nav>
 
-        {/* Global Announcement Alert Banner (if enabled) */}
+        {/* Global Announcement Alert Banner */}
         {announcement.active && (
           <div className="border-b border-amber-200 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent px-4 py-2 sm:px-6">
             <div className="flex items-center justify-between gap-3 text-xs">
@@ -552,9 +770,9 @@ export default function SuperAdminDashboard() {
           </div>
         )}
 
-        {/* Workspace Body */}
+        {/* Main Body */}
         <div className="mx-auto w-full max-w-[1580px] space-y-5 p-4 sm:p-6">
-          {/* Notification Alerts */}
+          {/* Alerts */}
           {error && (
             <div role="alert" className="flex items-center justify-between rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
               <div className="flex items-center gap-2">
@@ -582,7 +800,7 @@ export default function SuperAdminDashboard() {
                 <div>
                   <h4 className="font-bold text-blue-900">Kredensial Admin Sekolah Baru Dibuat</h4>
                   <p className="mt-0.5 text-blue-700">
-                    Simpan kredensial ini dan serahkan kepada kepala sekolah atau penanggung jawab:
+                    Simpan kredensial ini dan serahkan kepada penanggung jawab sekolah:
                   </p>
                 </div>
                 <button
@@ -609,7 +827,7 @@ export default function SuperAdminDashboard() {
             </div>
           )}
 
-          {/* View Content */}
+          {/* 1. Overview View */}
           {view === 'overview' && (
             <ExecutiveOverview
               overview={overview}
@@ -617,34 +835,89 @@ export default function SuperAdminDashboard() {
               selectView={selectView}
               tenants={tenants}
               plans={plans}
+              invoices={invoices}
               onOpenAddSchool={() => setIsAddSchoolOpen(true)}
               onOpenAnnouncement={() => setIsAnnouncementOpen(true)}
               onOpenBillingModal={openBillingModal}
+              onTriggerCreateInvoice={triggerCreateInvoice}
+              onViewInvoice={setViewingInvoice}
             />
           )}
 
-          {hasSchoolList && (
-            <TenantManagementSection
+          {/* 2. Sekolah & Subdomain View */}
+          {view === 'schools' && (
+            <SchoolsDirectoryView
               tenants={tenants}
               meta={tenantMeta}
-              plans={plans}
               loading={loading}
               search={tenantSearch}
-              status={view === 'trials' ? 'trial' : view === 'expiring' ? 'expiring' : view === 'expired' ? 'expired' : tenantStatus}
-              selectedPlan={tenantPlan}
               page={tenantPage}
-              setSearch={value => { setTenantSearch(value); setTenantPage(1) }}
-              setStatus={value => { setTenantStatus(value); setTenantPage(1) }}
-              setPlan={value => { setTenantPlan(value); setTenantPage(1) }}
+              setSearch={v => { setTenantSearch(v); setTenantPage(1) }}
               setPage={setTenantPage}
               onStatusChange={changeStatus}
               onOpenBillingModal={openBillingModal}
               onRetryProvisioning={retryProvisioning}
               onOpenAddSchool={() => setIsAddSchoolOpen(true)}
-              view={view}
+              onTriggerCreateInvoice={triggerCreateInvoice}
             />
           )}
 
+          {/* 3. Masa Trial View */}
+          {view === 'trials' && (
+            <TrialsManagementView
+              tenants={tenants.filter(t => t.status === 'trial')}
+              loading={loading}
+              onExtendTrial={extendTrial}
+              onOpenBillingModal={openBillingModal}
+              onTriggerCreateInvoice={triggerCreateInvoice}
+            />
+          )}
+
+          {/* 4. Akan Kedaluwarsa View */}
+          {view === 'expiring' && (
+            <ExpiringRenewalView
+              tenants={tenants.filter(t => t.billing_status === 'expiring' || t.status === 'grace_period')}
+              loading={loading}
+              onTriggerCreateInvoice={triggerCreateInvoice}
+              onOpenBillingModal={openBillingModal}
+            />
+          )}
+
+          {/* 5. Kedaluwarsa & Suspended View */}
+          {view === 'expired' && (
+            <ExpiredSuspendedView
+              tenants={tenants.filter(t => t.status === 'suspended' || t.status === 'expired' || t.status === 'terminated')}
+              loading={loading}
+              onStatusChange={changeStatus}
+              onTriggerCreateInvoice={triggerCreateInvoice}
+              onOpenBillingModal={openBillingModal}
+            />
+          )}
+
+          {/* 6. Dedicated Billing & Penagihan View */}
+          {view === 'billing' && (
+            <BillingInvoicesView
+              invoices={invoices}
+              meta={invoiceMeta}
+              tenants={tenants}
+              loading={loading}
+              search={invoiceSearch}
+              status={invoiceStatus}
+              page={invoicePage}
+              setSearch={v => { setInvoiceSearch(v); setInvoicePage(1) }}
+              setStatus={v => { setInvoiceStatus(v); setInvoicePage(1) }}
+              setPage={setInvoicePage}
+              onTriggerCreateInvoice={triggerCreateInvoice}
+              onViewInvoice={setViewingInvoice}
+              onMarkPaid={handleMarkPaid}
+              onDeleteInvoice={handleDeleteInvoice}
+              onCopyWhatsApp={handleCopyWhatsApp}
+              copiedInvoiceId={copiedInvoiceId}
+              overview={overview}
+            />
+          )}
+
+          {/* 7. Katalog Paket View */}
           {view === 'plans' && (
             <PlanManagementSection
               plans={plans}
@@ -796,6 +1069,195 @@ export default function SuperAdminDashboard() {
         </div>
       )}
 
+      {/* Modal: Generate Billing / Buat Invoice Baru */}
+      {isCreateInvoiceOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm" onMouseDown={() => setIsCreateInvoiceOpen(false)}>
+          <div
+            className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+            onMouseDown={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600">
+                  <DollarSign size={16} />
+                </span>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-800">Generate Tagihan / Buat Invoice Baru</h3>
+                  <p className="text-[11px] text-slate-400">Terbitkan invoice resmi untuk penagihan ke sekolah.</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsCreateInvoiceOpen(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateInvoice} className="mt-4 space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Pilih Sekolah (Tenant)</label>
+                <select
+                  required
+                  value={invoiceForm.tenant_id}
+                  onChange={e => {
+                    const selId = e.target.value
+                    const t = tenants.find(x => x.id === selId)
+                    const pl = plans.find(p => p.id === t?.plan?.id) || plans[0]
+                    setInvoiceForm(c => ({
+                      ...c,
+                      tenant_id: selId,
+                      plan_id: pl ? String(pl.id) : c.plan_id,
+                      amount: pl ? String(pl.price_yearly) : c.amount,
+                      title: t ? `Tagihan Langganan ${pl?.name ?? 'SaaS'} - ${t.name}` : c.title,
+                    }))
+                  }}
+                  className={`${inputClass} mt-1`}
+                >
+                  <option value="" disabled>Pilih Sekolah Tujuan</option>
+                  {tenants.map(t => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} ({t.domain || t.id})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Paket Langganan / Rujukan</label>
+                <select
+                  value={invoiceForm.plan_id}
+                  onChange={e => {
+                    const plId = e.target.value
+                    const pl = plans.find(p => p.id === Number(plId))
+                    setInvoiceForm(c => ({
+                      ...c,
+                      plan_id: plId,
+                      amount: pl ? String(pl.price_yearly) : c.amount,
+                    }))
+                  }}
+                  className={`${inputClass} mt-1`}
+                >
+                  <option value="">Tanpa Paket Khusus (Kustom)</option>
+                  {plans.map(p => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} — {currency(p.price_yearly)}/thn
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Judul / Perihal Tagihan</label>
+                <input
+                  required
+                  value={invoiceForm.title}
+                  onChange={e => setInvoiceForm(c => ({ ...c, title: e.target.value }))}
+                  className={`${inputClass} mt-1`}
+                  placeholder="Tagihan Langganan Tahunan Portal Akademik 2026/2027"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">Nominal Tagihan (IDR)</label>
+                  <input
+                    required
+                    type="number"
+                    min="0"
+                    step="1000"
+                    value={invoiceForm.amount}
+                    onChange={e => setInvoiceForm(c => ({ ...c, amount: e.target.value }))}
+                    className={`${inputClass} mt-1 font-semibold text-blue-700`}
+                    placeholder="12000000"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">Batas Jatuh Tempo</label>
+                  <input
+                    required
+                    type="date"
+                    value={invoiceForm.due_date}
+                    onChange={e => setInvoiceForm(c => ({ ...c, due_date: e.target.value }))}
+                    className={`${inputClass} mt-1`}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">Awal Periode Layanan</label>
+                  <input
+                    type="date"
+                    value={invoiceForm.period_start}
+                    onChange={e => setInvoiceForm(c => ({ ...c, period_start: e.target.value }))}
+                    className={`${inputClass} mt-1`}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">Akhir Periode Layanan</label>
+                  <input
+                    type="date"
+                    value={invoiceForm.period_end}
+                    onChange={e => setInvoiceForm(c => ({ ...c, period_end: e.target.value }))}
+                    className={`${inputClass} mt-1`}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Metode & Petunjuk Pembayaran</label>
+                <input
+                  value={invoiceForm.payment_method}
+                  onChange={e => setInvoiceForm(c => ({ ...c, payment_method: e.target.value }))}
+                  className={`${inputClass} mt-1`}
+                  placeholder="Transfer Bank BCA: 800-1234-567 a.n. PT AppleEdu Teknologi"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Catatan Tambahan (Opsional)</label>
+                <textarea
+                  rows={2}
+                  value={invoiceForm.notes}
+                  onChange={e => setInvoiceForm(c => ({ ...c, notes: e.target.value }))}
+                  className="w-full rounded-lg border border-slate-300 p-2 text-xs outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  placeholder="Harap sertakan bukti transfer atau konfirmasi ke bendahara/admin..."
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setIsCreateInvoiceOpen(false)}
+                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving || !invoiceForm.tenant_id}
+                  className="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  {saving ? 'Menerbitkan...' : 'Terbitkan Invoice Sekarang'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: View / Print Invoice Resmi */}
+      {viewingInvoice && (
+        <InvoiceDetailModal
+          invoice={viewingInvoice}
+          onClose={() => setViewingInvoice(null)}
+          onMarkPaid={() => void handleMarkPaid(viewingInvoice)}
+          onCopyWhatsApp={() => handleCopyWhatsApp(viewingInvoice)}
+          isCopied={copiedInvoiceId === viewingInvoice.id}
+        />
+      )}
+
       {/* Modal: Edit Tenant Billing & Subscription */}
       {editingBillingTenant && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm" onMouseDown={() => setEditingBillingTenant(null)}>
@@ -878,7 +1340,7 @@ export default function SuperAdminDashboard() {
         </div>
       )}
 
-      {/* Modal: Global SaaS Announcement */}
+      {/* Modal: Global Announcement */}
       {isAnnouncementOpen && (
         <AnnouncementModal
           current={announcement}
@@ -890,26 +1352,35 @@ export default function SuperAdminDashboard() {
   )
 }
 
-/** Executive Overview View */
+/** 1. Executive Overview View */
 function ExecutiveOverview({
   overview,
   loading,
   selectView,
   tenants,
   plans,
+  invoices,
   onOpenAddSchool,
   onOpenAnnouncement,
   onOpenBillingModal,
+  onTriggerCreateInvoice,
+  onViewInvoice,
 }: {
   overview: SuperAdminOverview | null
   loading: boolean
   selectView: (view: PortalView) => void
   tenants: ManagedTenant[]
   plans: SubscriptionPlan[]
+  invoices: TenantInvoice[]
   onOpenAddSchool: () => void
   onOpenAnnouncement: () => void
   onOpenBillingModal: (tenant: ManagedTenant) => void
+  onTriggerCreateInvoice: (tenant?: ManagedTenant) => void
+  onViewInvoice: (inv: TenantInvoice) => void
 }) {
+  const unpaidInvoices = invoices.filter(i => i.status === 'unpaid')
+  const totalUnpaidAmount = unpaidInvoices.reduce((acc, curr) => acc + curr.amount, 0)
+
   const kpis = [
     {
       label: 'Total Sekolah',
@@ -952,12 +1423,12 @@ function ExecutiveOverview({
       color: 'text-emerald-600 bg-emerald-50',
     },
     {
-      label: 'Paket SaaS Aktif',
-      value: String(overview?.active_plans ?? 0),
-      sub: `${plans.length} total varian paket`,
+      label: 'Tagihan Tertunda (Unpaid)',
+      value: currency(totalUnpaidAmount),
+      sub: `${unpaidInvoices.length} invoice belum lunas`,
       icon: CreditCard,
-      view: 'plans' as PortalView,
-      color: 'text-sky-600 bg-sky-50',
+      view: 'billing' as PortalView,
+      color: 'text-rose-600 bg-rose-50',
     },
   ]
 
@@ -983,6 +1454,13 @@ function ExecutiveOverview({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => onTriggerCreateInvoice()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-600 transition"
+            >
+              <DollarSign size={15} />
+              Generate Billing
+            </button>
             <button
               onClick={onOpenAddSchool}
               className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-blue-900 shadow-sm hover:bg-blue-50 transition"
@@ -1031,14 +1509,14 @@ function ExecutiveOverview({
         })}
       </section>
 
-      {/* Dual Column: Quick Tenants & Telemetry */}
-      <section className="grid gap-5 xl:grid-cols-[1.3fr_0.7fr]">
+      {/* Dual Column: Quick Tenants & Invoices */}
+      <section className="grid gap-5 xl:grid-cols-[1.2fr_0.8fr]">
         {/* Recent Schools with Direct Portal Jump */}
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
-              <h3 className="text-sm font-bold text-slate-800">Sekolah & Akses Cepat Portal</h3>
-              <p className="text-[11px] text-slate-400">Akses langsung ke portal sekolah dan ringkasan kuota.</p>
+              <h3 className="text-sm font-bold text-slate-800">Sekolah Terdaftar & Akses Portal</h3>
+              <p className="text-[11px] text-slate-400">Akses langsung ke portal sekolah dan status langganan.</p>
             </div>
             <button
               onClick={() => selectView('schools')}
@@ -1049,7 +1527,7 @@ function ExecutiveOverview({
           </div>
 
           <div className="mt-3 divide-y divide-slate-100">
-            {tenants.slice(0, 6).map(tenant => {
+            {tenants.slice(0, 5).map(tenant => {
               const portalUrl = getTenantPortalUrl(tenant)
               return (
                 <div key={tenant.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
@@ -1072,6 +1550,13 @@ function ExecutiveOverview({
                   </div>
 
                   <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => onTriggerCreateInvoice(tenant)}
+                      title="Generate Tagihan untuk tenant ini"
+                      className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 transition"
+                    >
+                      + Tagihan
+                    </button>
                     <button
                       onClick={() => onOpenBillingModal(tenant)}
                       className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 transition"
@@ -1097,63 +1582,60 @@ function ExecutiveOverview({
           </div>
         </div>
 
-        {/* System Health & Architecture */}
+        {/* Recent Invoices Pipeline */}
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600">
-              <Server size={17} />
-            </span>
-            <div>
-              <h3 className="text-sm font-bold text-slate-800">Infrastruktur & Status SaaS</h3>
-              <p className="text-[11px] text-slate-400">Telemetri server dan basis data multi-tenant.</p>
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex items-center gap-2">
+              <span className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600">
+                <FileText size={16} />
+              </span>
+              <div>
+                <h3 className="text-sm font-bold text-slate-800">Tagihan Penagihan Terbaru</h3>
+                <p className="text-[11px] text-slate-400">Invoice penerimaan langganan tenant.</p>
+              </div>
             </div>
+            <button
+              onClick={() => selectView('billing')}
+              className="text-xs font-bold text-blue-600 hover:underline"
+            >
+              Semua Tagihan →
+            </button>
           </div>
 
-          <div className="mt-4 space-y-2.5 text-xs">
-            <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2.5">
-              <span className="flex items-center gap-2 text-slate-600">
-                <Globe size={14} className="text-blue-500" />
-                Root Domain
-              </span>
-              <span className="font-mono font-semibold text-slate-800">{overview?.root_domain || 'appleedu.id'}</span>
-            </div>
-
-            <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2.5">
-              <span className="flex items-center gap-2 text-slate-600">
-                <HardDrive size={14} className="text-indigo-500" />
-                Multi-Tenant Architecture
-              </span>
-              <span className="rounded bg-emerald-100/70 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                Database Per Tenant
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2.5">
-              <span className="flex items-center gap-2 text-slate-600">
-                <ShieldCheck size={14} className="text-emerald-500" />
-                Wildcard SSL / Let's Encrypt
-              </span>
-              <span className="rounded bg-emerald-100/70 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                Aktif (*.appleedu.id)
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2.5">
-              <span className="flex items-center gap-2 text-slate-600">
-                <Users size={14} className="text-amber-500" />
-                Siklus Perlu Perhatian
-              </span>
-              <span className="font-bold text-amber-700">
-                {(overview?.expiring ?? 0) + (overview?.suspended ?? 0)} Sekolah
-              </span>
-            </div>
-          </div>
-
-          <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50/50 p-3 text-[11px] leading-relaxed text-blue-900">
-            <p className="font-semibold">💡 Tips Superadmin:</p>
-            <p className="mt-0.5 text-blue-700">
-              Gunakan tombol <strong>"Buka Portal"</strong> pada daftar sekolah untuk langsung masuk dan memeriksa aplikasi tenant tanpa perlu memasukkan password berulang kali.
-            </p>
+          <div className="mt-3 divide-y divide-slate-100">
+            {invoices.slice(0, 5).map(inv => (
+              <div key={inv.id} className="flex items-center justify-between py-2.5 text-xs">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-bold text-slate-800">{inv.invoice_number}</span>
+                    <InvoiceStatusBadge status={inv.status} />
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-slate-500 truncate max-w-[220px]">
+                    {inv.tenant?.name || inv.title}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="font-bold text-slate-800">{currency(inv.amount)}</p>
+                  <button
+                    onClick={() => onViewInvoice(inv)}
+                    className="text-[10px] font-semibold text-blue-600 hover:underline"
+                  >
+                    Lihat Invoice
+                  </button>
+                </div>
+              </div>
+            ))}
+            {invoices.length === 0 && (
+              <div className="py-8 text-center">
+                <p className="text-xs text-slate-400">Belum ada invoice diterbitkan.</p>
+                <button
+                  onClick={() => onTriggerCreateInvoice()}
+                  className="mt-2 text-xs font-bold text-emerald-600 hover:underline"
+                >
+                  + Generate Tagihan Pertama Sekarang
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </section>
@@ -1161,76 +1643,43 @@ function ExecutiveOverview({
   )
 }
 
-/** Unified Tenant Management Section */
-function TenantManagementSection({
+/** 2. Sekolah & Subdomain View (Schools Directory) */
+function SchoolsDirectoryView({
   tenants,
   meta,
-  plans,
   loading,
   search,
-  status,
-  selectedPlan,
   page,
   setSearch,
-  setStatus,
-  setPlan,
   setPage,
   onStatusChange,
   onOpenBillingModal,
   onRetryProvisioning,
   onOpenAddSchool,
-  view,
+  onTriggerCreateInvoice,
 }: {
   tenants: ManagedTenant[]
   meta: TenantListMeta | null
-  plans: SubscriptionPlan[]
   loading: boolean
   search: string
-  status: string
-  selectedPlan: string
   page: number
-  setSearch: (value: string) => void
-  setStatus: (value: string) => void
-  setPlan: (value: string) => void
-  setPage: (value: number) => void
-  onStatusChange: (tenant: ManagedTenant, status: string) => void
-  onOpenBillingModal: (tenant: ManagedTenant) => void
-  onRetryProvisioning: (tenant: ManagedTenant) => void
+  setSearch: (v: string) => void
+  setPage: (v: number) => void
+  onStatusChange: (t: ManagedTenant, s: string) => void
+  onOpenBillingModal: (t: ManagedTenant) => void
+  onRetryProvisioning: (t: ManagedTenant) => void
   onOpenAddSchool: () => void
-  view: PortalView
+  onTriggerCreateInvoice: (t: ManagedTenant) => void
 }) {
-  const isDedicatedView = view === 'trials' || view === 'expiring' || view === 'expired'
-
-  const quickFilterTabs = [
-    { id: '', label: 'Semua' },
-    { id: 'active', label: 'Aktif' },
-    { id: 'trial', label: 'Trial' },
-    { id: 'expiring', label: 'Renewal Segera' },
-    { id: 'expired', label: 'Kedaluwarsa' },
-    { id: 'suspended', label: 'Suspended' },
-  ]
-
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
-      {/* Section Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-base font-bold text-slate-800">
-            {view === 'trials'
-              ? 'Daftar Sekolah Masa Percobaan (Trial)'
-              : view === 'expiring'
-              ? 'Sekolah Jatuh Tempo (≤ 30 Hari)'
-              : view === 'expired'
-              ? 'Sekolah Kedaluwarsa / Suspended'
-              : view === 'billing'
-              ? 'Billing, Siklus & Kuota Langganan'
-              : 'Daftar Sekolah & Subdomain'}
-          </h3>
+          <h3 className="text-base font-bold text-slate-800">Master Data Sekolah & Subdomain</h3>
           <p className="text-xs text-slate-400">
-            Kelola akses, subdomain, paket, kuota siswa/storage, dan tanggal renewal layanan.
+            Kelola direktori sekolah terdaftar, subdomain, status database multi-tenant, dan akun administrator sekolah.
           </p>
         </div>
-
         <div className="flex items-center gap-2">
           <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">
             Total {meta?.total ?? tenants.length} Sekolah
@@ -1240,136 +1689,72 @@ function TenantManagementSection({
             className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-blue-700 transition"
           >
             <Plus size={14} />
-            <span>Tambah Sekolah</span>
+            <span>Tambah Sekolah Baru</span>
           </button>
         </div>
       </div>
 
-      {/* Filter Tabs Bar (only if on general schools/billing views) */}
-      {!isDedicatedView && (
-        <div className="flex flex-wrap gap-1.5 border-b border-slate-100 pb-2">
-          {quickFilterTabs.map(tab => {
-            const active = status === tab.id
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setStatus(tab.id)}
-                className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
-                  active
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                {tab.label}
-              </button>
-            )
-          })}
-        </div>
-      )}
-
-      {/* Search & Filter Controls */}
-      <div className="grid gap-2 sm:grid-cols-[1fr_200px]">
-        <div className="relative">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            aria-label="Cari nama, subdomain, kode sekolah"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            className={`${inputClass} pl-9`}
-            placeholder="Cari nama sekolah, subdomain, kode unik..."
-          />
-        </div>
-        <select
-          aria-label="Filter berdasarkan paket"
-          value={selectedPlan}
-          onChange={e => setPlan(e.target.value)}
-          className={inputClass}
-        >
-          <option value="">Semua Paket</option>
-          {plans.map(p => (
-            <option key={p.id} value={p.id}>{p.name}</option>
-          ))}
-        </select>
+      <div className="relative max-w-md">
+        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <input
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          className={`${inputClass} pl-9`}
+          placeholder="Cari nama sekolah, subdomain, kode sekolah..."
+        />
       </div>
 
-      {/* Table */}
       {loading ? (
-        <div className="py-16 text-center text-xs text-slate-400">
-          <RefreshCw size={20} className="mx-auto mb-2 animate-spin text-blue-500" />
-          Memuat data sekolah dan billing...
-        </div>
+        <div className="py-16 text-center text-xs text-slate-400">Memuat data direktori sekolah...</div>
       ) : tenants.length === 0 ? (
         <div className="rounded-xl bg-slate-50 py-12 text-center text-xs text-slate-500">
-          Tidak ada data sekolah yang sesuai dengan filter pencarian.
+          Tidak ada data sekolah ditemukan.
         </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-slate-200">
           <table className="w-full min-w-[980px] text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold text-slate-600">
               <tr>
-                <th className="py-2.5 px-3.5">Sekolah & Subdomain</th>
-                <th className="py-2.5 px-3.5">Paket & Kuota</th>
-                <th className="py-2.5 px-3.5">Masa Berlangganan</th>
-                <th className="py-2.5 px-3.5">Status Akses</th>
+                <th className="py-2.5 px-3.5">Nama Sekolah & Kode</th>
+                <th className="py-2.5 px-3.5">Subdomain & Portal</th>
+                <th className="py-2.5 px-3.5">Administrator PIC</th>
+                <th className="py-2.5 px-3.5">Paket Layanan</th>
+                <th className="py-2.5 px-3.5">Status Akun</th>
                 <th className="py-2.5 px-3.5 text-right">Aksi Tindakan</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {tenants.map(tenant => {
                 const portalUrl = getTenantPortalUrl(tenant)
-                const isFailed = tenant.status === 'failed'
-                const isProvisioning = tenant.status === 'provisioning'
-
                 return (
                   <tr key={tenant.id} className="hover:bg-slate-50/60 transition">
-                    {/* Col 1: School, Domain & Direct Link */}
                     <td className="py-3 px-3.5">
-                      <div className="font-semibold text-slate-900">{tenant.name}</div>
-                      <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500">
-                        {tenant.school_code && (
-                          <span className="rounded bg-slate-100 px-1.5 py-0.2 font-mono text-[10px]">
-                            {tenant.school_code}
-                          </span>
-                        )}
-                        <span className="font-mono text-blue-600">{tenant.domain || 'tanpa domain'}</span>
-                      </div>
+                      <p className="font-bold text-slate-900">{tenant.name}</p>
+                      <p className="mt-0.5 text-[11px] font-mono text-slate-500">{tenant.school_code || tenant.id}</p>
                     </td>
-
-                    {/* Col 2: Plan & Quotas */}
                     <td className="py-3 px-3.5">
-                      <div className="font-semibold text-slate-800">
-                        {tenant.plan?.name ?? 'Kustom / Tanpa Paket'}
-                      </div>
-                      <div className="mt-0.5 text-[11px] text-slate-500">
-                        {tenant.plan ? (
-                          <span>
-                            {currency(tenant.plan.price_yearly)}/thn
-                            {tenant.plan.max_students ? ` · ${tenant.plan.max_students} Siswa` : ''}
-                          </span>
-                        ) : (
-                          '—'
-                        )}
-                      </div>
+                      <a
+                        href={portalUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 font-mono font-semibold text-blue-600 hover:underline"
+                      >
+                        {tenant.domain || 'tanpa domain'}
+                        <ExternalLink size={11} />
+                      </a>
                     </td>
-
-                    {/* Col 3: Subscription Period */}
                     <td className="py-3 px-3.5">
-                      <div className="flex items-center gap-1.5">
-                        <StatusBadge value={tenant.billing_status} />
-                        <span className="text-[11px] text-slate-600">
-                          {tenant.subscription?.ends_at ? `s/d ${tenant.subscription.ends_at}` : 'Tanpa batas'}
-                        </span>
-                      </div>
-                      <div className="mt-0.5 text-[10px] text-slate-400">
-                        Mulai: {tenant.subscription?.starts_at || '—'}
-                      </div>
+                      <p className="font-semibold text-slate-800">{tenant.initial_admin?.name || 'Administrator'}</p>
+                      <p className="text-[11px] text-slate-500">{tenant.initial_admin?.email || '—'}</p>
                     </td>
-
-                    {/* Col 4: Status Selector */}
+                    <td className="py-3 px-3.5">
+                      <span className="font-semibold text-slate-800">{tenant.plan?.name ?? 'Kustom'}</span>
+                      <p className="text-[10px] text-slate-400">
+                        {tenant.plan ? `${currency(tenant.plan.price_yearly)}/thn` : '—'}
+                      </p>
+                    </td>
                     <td className="py-3 px-3.5">
                       <select
-                        aria-label={`Ubah status ${tenant.name}`}
-                        disabled={isFailed || isProvisioning}
                         value={tenant.status}
                         onChange={e => onStatusChange(tenant, e.target.value)}
                         className={`min-h-8 rounded-lg border px-2 text-xs font-semibold outline-none transition ${
@@ -1387,43 +1772,31 @@ function TenantManagementSection({
                             {opt === 'grace_period' ? 'Tenggang (Grace)' : opt.toUpperCase()}
                           </option>
                         ))}
-                        {(isFailed || isProvisioning) && (
-                          <option value={tenant.status}>{tenant.status.toUpperCase()}</option>
-                        )}
                       </select>
                     </td>
-
-                    {/* Col 5: Actions */}
                     <td className="py-3 px-3.5 text-right">
                       <div className="inline-flex items-center gap-1.5">
+                        <button
+                          onClick={() => onTriggerCreateInvoice(tenant)}
+                          className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800 hover:bg-emerald-100 transition"
+                        >
+                          + Tagihan
+                        </button>
                         <button
                           onClick={() => onOpenBillingModal(tenant)}
                           className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
                         >
-                          Kelola Billing
+                          Billing
                         </button>
-
                         <a
                           href={portalUrl}
                           target="_blank"
                           rel="noreferrer"
-                          title="Buka portal sekolah (Impersonation)"
                           className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition"
                         >
                           <span>Buka Portal</span>
                           <ExternalLink size={11} />
                         </a>
-
-                        {isFailed && (
-                          <button
-                            onClick={() => onRetryProvisioning(tenant)}
-                            title="Provisikan Ulang"
-                            className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800 hover:bg-amber-100 transition"
-                          >
-                            <RefreshCw size={11} />
-                            <span>Retry</span>
-                          </button>
-                        )}
                       </div>
                     </td>
                   </tr>
@@ -1437,25 +1810,21 @@ function TenantManagementSection({
       {/* Pagination */}
       {meta && meta.last_page > 1 && (
         <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
-          <span>
-            Halaman {meta.current_page} dari {meta.last_page} ({meta.total} sekolah)
-          </span>
+          <span>Halaman {meta.current_page} dari {meta.last_page} ({meta.total} sekolah)</span>
           <div className="flex gap-1.5">
             <button
               disabled={page <= 1}
               onClick={() => setPage(page - 1)}
               className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 font-semibold disabled:opacity-40 hover:bg-slate-50"
             >
-              <ChevronLeft size={13} />
-              Sebelumnya
+              <ChevronLeft size={13} /> Sebelumnya
             </button>
             <button
               disabled={page >= meta.last_page}
               onClick={() => setPage(page + 1)}
               className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 font-semibold disabled:opacity-40 hover:bg-slate-50"
             >
-              Berikutnya
-              <ChevronRight size={13} />
+              Berikutnya <ChevronRight size={13} />
             </button>
           </div>
         </div>
@@ -1464,7 +1833,796 @@ function TenantManagementSection({
   )
 }
 
-/** Plan Management Section */
+/** 3. Masa Trial View (Dedicated Trials Monitoring) */
+function TrialsManagementView({
+  tenants,
+  loading,
+  onExtendTrial,
+  onOpenBillingModal,
+  onTriggerCreateInvoice,
+}: {
+  tenants: ManagedTenant[]
+  loading: boolean
+  onExtendTrial: (t: ManagedTenant, days?: number) => void
+  onOpenBillingModal: (t: ManagedTenant) => void
+  onTriggerCreateInvoice: (t: ManagedTenant) => void
+}) {
+  return (
+    <div className="space-y-4">
+      {/* Metrics Banner */}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4">
+          <div className="flex items-center gap-2 text-blue-900 font-semibold text-xs">
+            <Sparkles size={16} className="text-blue-600" />
+            <span>Sekolah dalam Masa Percobaan</span>
+          </div>
+          <p className="mt-2 text-2xl font-bold text-blue-900">{tenants.length}</p>
+          <p className="mt-0.5 text-[11px] text-blue-700">Fokus konversi ke paket berbayar tahunan</p>
+        </div>
+        <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-4">
+          <div className="flex items-center gap-2 text-indigo-900 font-semibold text-xs">
+            <Clock size={16} className="text-indigo-600" />
+            <span>Trial Berakhir ≤ 7 Hari</span>
+          </div>
+          <p className="mt-2 text-2xl font-bold text-indigo-900">
+            {tenants.filter(t => {
+              if (!t.subscription?.ends_at) return false
+              const diff = new Date(t.subscription.ends_at).getTime() - Date.now()
+              return diff > 0 && diff <= 7 * 86400000
+            }).length}
+          </p>
+          <p className="mt-0.5 text-[11px] text-indigo-700">Perlu tindak lanjut / kirim invoice</p>
+        </div>
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
+          <div className="flex items-center gap-2 text-emerald-900 font-semibold text-xs">
+            <BadgeDollarSign size={16} className="text-emerald-600" />
+            <span>Potensi Nilai Konversi</span>
+          </div>
+          <p className="mt-2 text-2xl font-bold text-emerald-900">
+            {currency(tenants.reduce((sum, t) => sum + (t.plan?.price_yearly || 12000000), 0))}
+          </p>
+          <p className="mt-0.5 text-[11px] text-emerald-700">Estimasi pipeline konversi awal</p>
+        </div>
+      </div>
+
+      {/* Trial Schools Table */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="border-b border-slate-100 pb-3 mb-4">
+          <h3 className="text-sm font-bold text-slate-800">Daftar Sekolah Masa Trial</h3>
+          <p className="text-[11px] text-slate-400">Pantau sisa hari trial, hubungi penanggung jawab, atau perpanjang masa percobaan.</p>
+        </div>
+
+        {loading ? (
+          <div className="py-12 text-center text-xs text-slate-400">Memuat data trial...</div>
+        ) : tenants.length === 0 ? (
+          <div className="rounded-xl bg-slate-50 py-12 text-center text-xs text-slate-500">
+            Tidak ada sekolah yang sedang dalam masa trial. Semua sekolah telah aktif atau selesai masa percobaan.
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <table className="w-full min-w-[900px] text-left text-xs">
+              <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold text-slate-600">
+                <tr>
+                  <th className="py-2.5 px-3.5">Sekolah / Subdomain</th>
+                  <th className="py-2.5 px-3.5">Mulai Trial</th>
+                  <th className="py-2.5 px-3.5">Batas Akhir Trial</th>
+                  <th className="py-2.5 px-3.5">Sisa Waktu</th>
+                  <th className="py-2.5 px-3.5">Kontak PIC Sekolah</th>
+                  <th className="py-2.5 px-3.5 text-right">Aksi Konversi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {tenants.map(tenant => {
+                  const endsAt = tenant.subscription?.ends_at ? new Date(tenant.subscription.ends_at) : null
+                  const daysLeft = endsAt ? Math.ceil((endsAt.getTime() - Date.now()) / (1000 * 3600 * 24)) : 0
+                  const isExpiringSoon = daysLeft <= 3
+
+                  return (
+                    <tr key={tenant.id} className="hover:bg-slate-50/60 transition">
+                      <td className="py-3 px-3.5">
+                        <p className="font-bold text-slate-900">{tenant.name}</p>
+                        <p className="mt-0.5 text-[11px] font-mono text-blue-600">{tenant.domain}</p>
+                      </td>
+                      <td className="py-3 px-3.5 text-slate-600 font-mono">
+                        {tenant.subscription?.starts_at || '—'}
+                      </td>
+                      <td className="py-3 px-3.5 text-slate-900 font-semibold font-mono">
+                        {tenant.subscription?.ends_at || '—'}
+                      </td>
+                      <td className="py-3 px-3.5">
+                        <span
+                          className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                            isExpiringSoon
+                              ? 'bg-rose-100 text-rose-800 animate-pulse'
+                              : 'bg-blue-100 text-blue-800'
+                          }`}
+                        >
+                          {daysLeft > 0 ? `Sisa ${daysLeft} Hari` : 'Trial Habis Hari Ini'}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3.5">
+                        <p className="font-semibold text-slate-800">{tenant.initial_admin?.name || 'Admin Sekolah'}</p>
+                        <p className="text-[11px] text-slate-500">{tenant.initial_admin?.email || '—'}</p>
+                      </td>
+                      <td className="py-3 px-3.5 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            onClick={() => onTriggerCreateInvoice(tenant)}
+                            className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition"
+                          >
+                            + Buat Tagihan
+                          </button>
+                          <button
+                            onClick={() => onExtendTrial(tenant, 7)}
+                            className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+                          >
+                            +7 Hari Trial
+                          </button>
+                          <a
+                            href={getTenantPortalUrl(tenant)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-200 transition"
+                          >
+                            <span>Buka</span>
+                            <ExternalLink size={10} />
+                          </a>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}
+
+/** 4. Akan Kedaluwarsa View (Renewal Pipeline) */
+function ExpiringRenewalView({
+  tenants,
+  loading,
+  onTriggerCreateInvoice,
+  onOpenBillingModal,
+}: {
+  tenants: ManagedTenant[]
+  loading: boolean
+  onTriggerCreateInvoice: (t: ManagedTenant) => void
+  onOpenBillingModal: (t: ManagedTenant) => void
+}) {
+  return (
+    <div className="space-y-4">
+      {/* Alert Notice */}
+      <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-900">
+        <div className="flex items-center gap-2 font-bold">
+          <CalendarClock size={16} className="text-amber-600" />
+          <span>Pipeline Renewal Langganan Sekolah (Jatuh Tempo ≤ 30 Hari)</span>
+        </div>
+        <p className="mt-1 text-amber-800 leading-relaxed">
+          Sekolah di bawah ini memerlukan penagihan perpanjangan kontrak tahunan. Gunakan tombol <strong>"Generate Tagihan Renewal"</strong> untuk menerbitkan invoice resmi dan mengirimkan template rincian pembayaran ke bendahara sekolah.
+        </p>
+      </div>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="border-b border-slate-100 pb-3 mb-4 flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-bold text-slate-800">Daftar Tenant Jatuh Tempo & Masa Tenggang</h3>
+            <p className="text-[11px] text-slate-400">Total {tenants.length} sekolah perlu renewal kontrak.</p>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="py-12 text-center text-xs text-slate-400">Memuat data renewal...</div>
+        ) : tenants.length === 0 ? (
+          <div className="rounded-xl bg-slate-50 py-12 text-center text-xs text-slate-500">
+            Tidak ada sekolah yang akan kedaluwarsa dalam 30 hari ke depan. Semua langganan tenant aman.
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <table className="w-full min-w-[950px] text-left text-xs">
+              <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold text-slate-600">
+                <tr>
+                  <th className="py-2.5 px-3.5">Sekolah & Subdomain</th>
+                  <th className="py-2.5 px-3.5">Paket Saat Ini</th>
+                  <th className="py-2.5 px-3.5">Tanggal Berakhir</th>
+                  <th className="py-2.5 px-3.5">Batas Grace Period</th>
+                  <th className="py-2.5 px-3.5">Hitung Mundur</th>
+                  <th className="py-2.5 px-3.5 text-right">Aksi Penagihan</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {tenants.map(tenant => {
+                  const endsAt = tenant.subscription?.ends_at ? new Date(tenant.subscription.ends_at) : null
+                  const daysLeft = endsAt ? Math.ceil((endsAt.getTime() - Date.now()) / (1000 * 3600 * 24)) : 0
+
+                  return (
+                    <tr key={tenant.id} className="hover:bg-slate-50/60 transition">
+                      <td className="py-3 px-3.5">
+                        <p className="font-bold text-slate-900">{tenant.name}</p>
+                        <p className="text-[11px] font-mono text-blue-600">{tenant.domain}</p>
+                      </td>
+                      <td className="py-3 px-3.5">
+                        <p className="font-semibold text-slate-800">{tenant.plan?.name ?? 'Paket Standar'}</p>
+                        <p className="text-[10px] text-slate-400">
+                          {tenant.plan ? currency(tenant.plan.price_yearly) + '/thn' : '—'}
+                        </p>
+                      </td>
+                      <td className="py-3 px-3.5 font-mono font-semibold text-slate-800">
+                        {tenant.subscription?.ends_at || '—'}
+                      </td>
+                      <td className="py-3 px-3.5 font-mono text-slate-500">
+                        {tenant.subscription?.grace_period_ends_at || '—'}
+                      </td>
+                      <td className="py-3 px-3.5">
+                        <span className="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                          {daysLeft > 0 ? `${daysLeft} Hari Lagi` : 'Jatuh Tempo Lewat'}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3.5 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            onClick={() => onTriggerCreateInvoice(tenant)}
+                            className="rounded-lg bg-emerald-600 px-3 py-1 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition"
+                          >
+                            + Tagihan Renewal
+                          </button>
+                          <button
+                            onClick={() => onOpenBillingModal(tenant)}
+                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+                          >
+                            Perpanjang Manual
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}
+
+/** 5. Kedaluwarsa & Suspended View */
+function ExpiredSuspendedView({
+  tenants,
+  loading,
+  onStatusChange,
+  onTriggerCreateInvoice,
+  onOpenBillingModal,
+}: {
+  tenants: ManagedTenant[]
+  loading: boolean
+  onStatusChange: (t: ManagedTenant, s: string) => void
+  onTriggerCreateInvoice: (t: ManagedTenant) => void
+  onOpenBillingModal: (t: ManagedTenant) => void
+}) {
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl border border-red-200 bg-red-50/70 p-4 text-xs text-red-900">
+        <div className="flex items-center gap-2 font-bold">
+          <AlertTriangle size={16} className="text-red-600" />
+          <span>Tenant Kedaluwarsa, Suspended, atau Melewati Grace Period</span>
+        </div>
+        <p className="mt-1 text-red-800 leading-relaxed">
+          Sekolah dalam daftar ini dibatasi hak akses login-nya ke portal. Superadmin dapat menerbitkan tagihan reaktivasi, memperpanjang grace period, atau mengaktifkan kembali akun setelah konfirmasi pembayaran diterima.
+        </p>
+      </div>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="border-b border-slate-100 pb-3 mb-4">
+          <h3 className="text-sm font-bold text-slate-800">Daftar Akun Dibekukan / Suspended</h3>
+          <p className="text-[11px] text-slate-400">Total {tenants.length} tenant ditangguhkan.</p>
+        </div>
+
+        {loading ? (
+          <div className="py-12 text-center text-xs text-slate-400">Memuat data...</div>
+        ) : tenants.length === 0 ? (
+          <div className="rounded-xl bg-slate-50 py-12 text-center text-xs text-slate-500">
+            Tidak ada tenant yang sedang berstatus suspended atau expired.
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <table className="w-full min-w-[900px] text-left text-xs">
+              <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold text-slate-600">
+                <tr>
+                  <th className="py-2.5 px-3.5">Nama Sekolah</th>
+                  <th className="py-2.5 px-3.5">Subdomain</th>
+                  <th className="py-2.5 px-3.5">Tanggal Kedaluwarsa</th>
+                  <th className="py-2.5 px-3.5">Status Pembekuan</th>
+                  <th className="py-2.5 px-3.5 text-right">Aksi Reaktivasi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {tenants.map(tenant => (
+                  <tr key={tenant.id} className="hover:bg-slate-50/60 transition">
+                    <td className="py-3 px-3.5">
+                      <p className="font-bold text-slate-900">{tenant.name}</p>
+                      <p className="text-[11px] text-slate-500">{tenant.initial_admin?.email || '—'}</p>
+                    </td>
+                    <td className="py-3 px-3.5 font-mono text-slate-600">
+                      {tenant.domain || tenant.id}
+                    </td>
+                    <td className="py-3 px-3.5 font-mono text-slate-800">
+                      {tenant.subscription?.ends_at || '—'}
+                    </td>
+                    <td className="py-3 px-3.5">
+                      <span className="rounded bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-800">
+                        {tenant.status.toUpperCase()}
+                      </span>
+                    </td>
+                    <td className="py-3 px-3.5 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          onClick={() => onStatusChange(tenant, 'active')}
+                          className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition"
+                        >
+                          Buka Suspensi (Aktifkan)
+                        </button>
+                        <button
+                          onClick={() => onTriggerCreateInvoice(tenant)}
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+                        >
+                          + Tagihan Reaktivasi
+                        </button>
+                        <button
+                          onClick={() => onOpenBillingModal(tenant)}
+                          className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+                        >
+                          Atur Grace
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}
+
+/** 6. Dedicated Billing & Penagihan View */
+function BillingInvoicesView({
+  invoices,
+  meta,
+  tenants,
+  loading,
+  search,
+  status,
+  page,
+  setSearch,
+  setStatus,
+  setPage,
+  onTriggerCreateInvoice,
+  onViewInvoice,
+  onMarkPaid,
+  onDeleteInvoice,
+  onCopyWhatsApp,
+  copiedInvoiceId,
+  overview,
+}: {
+  invoices: TenantInvoice[]
+  meta: TenantListMeta | null
+  tenants: ManagedTenant[]
+  loading: boolean
+  search: string
+  status: string
+  page: number
+  setSearch: (v: string) => void
+  setStatus: (v: string) => void
+  setPage: (v: number) => void
+  onTriggerCreateInvoice: () => void
+  onViewInvoice: (inv: TenantInvoice) => void
+  onMarkPaid: (inv: TenantInvoice) => void
+  onDeleteInvoice: (inv: TenantInvoice) => void
+  onCopyWhatsApp: (inv: TenantInvoice) => void
+  copiedInvoiceId: number | null
+  overview: SuperAdminOverview | null
+}) {
+  const unpaidCount = invoices.filter(i => i.status === 'unpaid').length
+  const paidCount = invoices.filter(i => i.status === 'paid').length
+  const overdueCount = invoices.filter(i => {
+    if (i.status === 'paid') return false
+    return new Date(i.due_date).getTime() < Date.now()
+  }).length
+
+  return (
+    <div className="space-y-4">
+      {/* Financial Overview Cards */}
+      <div className="grid gap-3 sm:grid-cols-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+          <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">ARR Kontrak Aktif</p>
+          <p className="mt-1 text-xl font-bold text-slate-900">
+            {currency(overview?.annual_recurring_revenue ?? 0)}
+          </p>
+          <p className="mt-0.5 text-[10px] text-slate-400">Estimasi nilai tahunan berjalan</p>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+          <p className="text-[11px] font-semibold text-amber-700 uppercase tracking-wider">Menunggu Pembayaran</p>
+          <p className="mt-1 text-xl font-bold text-amber-900">{unpaidCount} Tagihan</p>
+          <p className="mt-0.5 text-[10px] text-amber-600">Perlu konfirmasi pembayaran</p>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+          <p className="text-[11px] font-semibold text-emerald-700 uppercase tracking-wider">Tagihan Lunas</p>
+          <p className="mt-1 text-xl font-bold text-emerald-900">{paidCount} Tagihan</p>
+          <p className="mt-0.5 text-[10px] text-emerald-600">Tercatat lunas di sistem</p>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+          <p className="text-[11px] font-semibold text-rose-700 uppercase tracking-wider">Jatuh Tempo Lewat</p>
+          <p className="mt-1 text-xl font-bold text-rose-900">{overdueCount} Tagihan</p>
+          <p className="mt-0.5 text-[10px] text-rose-600">Melewati tanggal jatuh tempo</p>
+        </div>
+      </div>
+
+      {/* Main Billing Table Section */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-base font-bold text-slate-800">Daftar Tagihan & Riwayat Invoice Tenant</h3>
+            <p className="text-xs text-slate-400">
+              Kelola penagihan langganan tahunan, kirim invoice via WhatsApp/Email, dan perpanjang masa aktif tenant secara otomatis.
+            </p>
+          </div>
+          <button
+            onClick={onTriggerCreateInvoice}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 transition"
+          >
+            <DollarSign size={14} />
+            <span>+ Generate Tagihan Baru</span>
+          </button>
+        </div>
+
+        {/* Status Filter Tabs */}
+        <div className="flex flex-wrap gap-1.5 border-b border-slate-100 pb-2">
+          {[
+            { id: '', label: 'Semua Status' },
+            { id: 'unpaid', label: `Menunggu Pembayaran (${unpaidCount})` },
+            { id: 'paid', label: `Lunas (${paidCount})` },
+            { id: 'overdue', label: `Jatuh Tempo (${overdueCount})` },
+          ].map(tab => (
+            <button
+              key={tab.id}
+              onClick={() => setStatus(tab.id)}
+              className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                status === tab.id
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Search */}
+        <div className="relative max-w-md">
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            className={`${inputClass} pl-9`}
+            placeholder="Cari nomor invoice, nama sekolah, deskripsi..."
+          />
+        </div>
+
+        {/* Invoices Table */}
+        {loading ? (
+          <div className="py-16 text-center text-xs text-slate-400">Memuat data invoice...</div>
+        ) : invoices.length === 0 ? (
+          <div className="rounded-xl bg-slate-50 py-12 text-center text-xs text-slate-500">
+            <p className="font-semibold text-slate-700">Belum ada invoice yang sesuai.</p>
+            <p className="mt-1 text-slate-400">Klik tombol "Generate Tagihan Baru" di atas untuk membuat invoice baru untuk sekolah.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <table className="w-full min-w-[980px] text-left text-xs">
+              <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold text-slate-600">
+                <tr>
+                  <th className="py-2.5 px-3.5">No. Invoice & Tanggal</th>
+                  <th className="py-2.5 px-3.5">Sekolah / Tenant</th>
+                  <th className="py-2.5 px-3.5">Perihal & Periode</th>
+                  <th className="py-2.5 px-3.5">Batas Jatuh Tempo</th>
+                  <th className="py-2.5 px-3.5">Total Tagihan</th>
+                  <th className="py-2.5 px-3.5">Status Pembayaran</th>
+                  <th className="py-2.5 px-3.5 text-right">Aksi Penagihan</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {invoices.map(inv => {
+                  const isPaid = inv.status === 'paid'
+
+                  return (
+                    <tr key={inv.id} className="hover:bg-slate-50/60 transition">
+                      <td className="py-3 px-3.5">
+                        <span className="font-mono font-bold text-slate-900">{inv.invoice_number}</span>
+                        <p className="mt-0.5 text-[10px] text-slate-400">
+                          {new Date(inv.created_at).toLocaleDateString('id-ID')}
+                        </p>
+                      </td>
+                      <td className="py-3 px-3.5">
+                        <p className="font-bold text-slate-800">{inv.tenant?.name || inv.tenant_id}</p>
+                        <p className="text-[11px] font-mono text-slate-500">{inv.tenant_id}</p>
+                      </td>
+                      <td className="py-3 px-3.5">
+                        <p className="font-semibold text-slate-800">{inv.title}</p>
+                        <p className="text-[10px] text-slate-500">
+                          {inv.period_start && inv.period_end ? `${inv.period_start} s/d ${inv.period_end}` : 'Langganan Tahunan'}
+                        </p>
+                      </td>
+                      <td className="py-3 px-3.5 font-mono text-slate-700">
+                        {inv.due_date}
+                      </td>
+                      <td className="py-3 px-3.5 font-bold text-slate-900">
+                        {currency(inv.amount)}
+                      </td>
+                      <td className="py-3 px-3.5">
+                        <InvoiceStatusBadge status={inv.status} />
+                      </td>
+                      <td className="py-3 px-3.5 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            onClick={() => onViewInvoice(inv)}
+                            title="Lihat & Cetak Invoice Resmi"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+                          >
+                            <FileText size={12} className="text-blue-600" />
+                            <span>Lihat</span>
+                          </button>
+
+                          <button
+                            onClick={() => onCopyWhatsApp(inv)}
+                            title="Salin Rincian Pesan WhatsApp Siap Kirim"
+                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition"
+                          >
+                            <Share2 size={12} />
+                            <span>{copiedInvoiceId === inv.id ? 'Tersalin!' : 'Kirim WA'}</span>
+                          </button>
+
+                          {!isPaid && (
+                            <button
+                              onClick={() => onMarkPaid(inv)}
+                              title="Tandai Invoice Lunas & Aktifkan Tenant"
+                              className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition"
+                            >
+                              Tandai Lunas
+                            </button>
+                          )}
+
+                          <button
+                            onClick={() => onDeleteInvoice(inv)}
+                            title="Hapus Invoice"
+                            className="rounded-lg p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 transition"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Pagination */}
+        {meta && meta.last_page > 1 && (
+          <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
+            <span>Halaman {meta.current_page} dari {meta.last_page} ({meta.total} tagihan)</span>
+            <div className="flex gap-1.5">
+              <button
+                disabled={page <= 1}
+                onClick={() => setPage(page - 1)}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 font-semibold disabled:opacity-40 hover:bg-slate-50"
+              >
+                <ChevronLeft size={13} /> Sebelumnya
+              </button>
+              <button
+                disabled={page >= meta.last_page}
+                onClick={() => setPage(page + 1)}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 font-semibold disabled:opacity-40 hover:bg-slate-50"
+              >
+                Berikutnya <ChevronRight size={13} />
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}
+
+/** Invoice Detail & Printable Modal */
+function InvoiceDetailModal({
+  invoice,
+  onClose,
+  onMarkPaid,
+  onCopyWhatsApp,
+  isCopied,
+}: {
+  invoice: TenantInvoice
+  onClose: () => void
+  onMarkPaid: () => void
+  onCopyWhatsApp: () => void
+  isCopied: boolean
+}) {
+  const isPaid = invoice.status === 'paid'
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm" onMouseDown={onClose}>
+      <div
+        className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+        onMouseDown={e => e.stopPropagation()}
+      >
+        {/* Top Control Bar */}
+        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-xs font-bold text-slate-500">INVOICE PREVIEW</span>
+            <InvoiceStatusBadge status={invoice.status} />
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+            >
+              <Printer size={13} />
+              <span>Cetak / PDF</span>
+            </button>
+            <button
+              onClick={onCopyWhatsApp}
+              className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-xs font-bold text-emerald-800 hover:bg-emerald-100 transition"
+            >
+              <Share2 size={13} />
+              <span>{isCopied ? 'Tersalin ke Clipboard!' : 'Salin Pesan WA'}</span>
+            </button>
+            <button onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100">
+              <X size={17} />
+            </button>
+          </div>
+        </div>
+
+        {/* Printable Invoice Sheet */}
+        <div className="mt-5 rounded-xl border border-slate-200 p-6 bg-white text-slate-800" id="printable-invoice">
+          {/* Header */}
+          <div className="flex items-start justify-between border-b border-slate-200 pb-5">
+            <div>
+              <div className="flex items-center gap-2">
+                <div className="grid h-8 w-8 place-items-center rounded-lg bg-blue-600 text-white font-bold">
+                  aE
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-slate-900 leading-none">appleEdu Platform</h2>
+                  <p className="text-[10px] text-slate-500">PT AppleEdu Teknologi Indonesia</p>
+                </div>
+              </div>
+              <p className="mt-2 text-[11px] text-slate-500">
+                Layanan Sistem Manajemen Sekolah & Portal Akademik Multi-Tenant
+              </p>
+            </div>
+            <div className="text-right">
+              <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 uppercase">
+                FAKTUR PENAGIHAN
+              </span>
+              <p className="mt-1 font-mono text-sm font-bold text-slate-900">{invoice.invoice_number}</p>
+              <p className="text-[11px] text-slate-500">
+                Terbit: {new Date(invoice.created_at).toLocaleDateString('id-ID')}
+              </p>
+              <p className="text-[11px] font-semibold text-rose-600">
+                Jatuh Tempo: {invoice.due_date}
+              </p>
+            </div>
+          </div>
+
+          {/* Billed To */}
+          <div className="mt-5 grid grid-cols-2 gap-4 text-xs">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Ditagihkan Kepada:</p>
+              <p className="mt-1 font-bold text-slate-900 text-sm">{invoice.tenant?.name || 'Sekolah Terdaftar'}</p>
+              <p className="text-slate-600">Kode: {invoice.tenant?.school_code || invoice.tenant_id}</p>
+              <p className="text-slate-500">Sistem: {invoice.tenant_id}.appleedu.id</p>
+            </div>
+            <div className="text-right">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Status Pembayaran:</p>
+              <div className="mt-1">
+                <InvoiceStatusBadge status={invoice.status} />
+              </div>
+              {invoice.paid_at && (
+                <p className="mt-1 text-[11px] text-emerald-700 font-semibold">
+                  Dibayar pada: {new Date(invoice.paid_at).toLocaleDateString('id-ID')}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Line Items Table */}
+          <div className="mt-5 overflow-hidden rounded-lg border border-slate-200">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                <tr>
+                  <th className="py-2.5 px-3">Deskripsi Layanan</th>
+                  <th className="py-2.5 px-3">Periode</th>
+                  <th className="py-2.5 px-3 text-right">Subtotal</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                <tr>
+                  <td className="py-3 px-3">
+                    <p className="font-bold text-slate-900">{invoice.title}</p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      {invoice.plan?.name ? `Paket: ${invoice.plan.name}` : 'Langganan Layanan Terpusat'}
+                    </p>
+                  </td>
+                  <td className="py-3 px-3 text-slate-600">
+                    {invoice.period_start && invoice.period_end
+                      ? `${invoice.period_start} s/d ${invoice.period_end}`
+                      : '1 Tahun Penuh'}
+                  </td>
+                  <td className="py-3 px-3 text-right font-bold text-slate-900">
+                    {currency(invoice.amount)}
+                  </td>
+                </tr>
+              </tbody>
+              <tfoot className="bg-slate-50/80 border-t border-slate-200 font-semibold">
+                <tr>
+                  <td colSpan={2} className="py-3 px-3 text-right text-slate-700">Total Pembayaran:</td>
+                  <td className="py-3 px-3 text-right font-bold text-sm text-blue-700">
+                    {currency(invoice.amount)}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          {/* Payment Instructions & Notes */}
+          <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs">
+            <p className="font-bold text-slate-800">Petunjuk Pembayaran Transfer Bank:</p>
+            <p className="mt-0.5 text-slate-600 font-mono">
+              {invoice.payment_method || 'Bank BCA: 800-1234-567 a.n. PT AppleEdu Teknologi Indonesia'}
+            </p>
+            {invoice.notes && (
+              <p className="mt-2 text-[11px] text-slate-500 border-t border-slate-200/60 pt-2">
+                Catatan: {invoice.notes}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Modal Actions */}
+        <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
+          <button
+            onClick={onClose}
+            className="rounded-lg border border-slate-200 px-4 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+          >
+            Tutup
+          </button>
+          {!isPaid && (
+            <button
+              onClick={onMarkPaid}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 transition"
+            >
+              <CheckCircle2 size={14} />
+              <span>Tandai Lunas Sekarang</span>
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** 7. Plan Management Section */
 function PlanManagementSection({
   plans,
   loading,
@@ -1843,6 +3001,38 @@ function StatusBadge({ value }: { value: string }) {
       }`}
     >
       {label}
+    </span>
+  )
+}
+
+function InvoiceStatusBadge({ status }: { status: string }) {
+  if (status === 'paid') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 border border-emerald-300">
+        <CheckCircle2 size={10} />
+        <span>LUNAS</span>
+      </span>
+    )
+  }
+  if (status === 'overdue') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-md bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800 border border-rose-300">
+        <AlertTriangle size={10} />
+        <span>JATUH TEMPO</span>
+      </span>
+    )
+  }
+  if (status === 'cancelled') {
+    return (
+      <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 border border-slate-300">
+        DIBATALKAN
+      </span>
+    )
+  }
+  return (
+    <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 border border-amber-300">
+      <Clock size={10} />
+      <span>MENUNGGU PEMBAYARAN</span>
     </span>
   )
 }
